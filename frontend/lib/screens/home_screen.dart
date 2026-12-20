@@ -51,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _api = widget.apiService ?? LostlyApiService.shared;
-    _api.reportPublicationCount.addListener(_reportPublished);
+    _api.reportsChanged.addListener(_reportsChanged);
     _api.offlineStatus.addListener(_offlineChanged);
     _api.cachedReportsSyncedAt.addListener(_offlineChanged);
     _user = widget.user;
@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   bool _oldestFirst = false;
-  void _reportPublished() => setState(_reload);
+  void _reportsChanged() => setState(_reload);
 
   void _offlineChanged() {
     if (mounted) setState(() {});
@@ -125,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _api.reportPublicationCount.removeListener(_reportPublished);
+    _api.reportsChanged.removeListener(_reportsChanged);
     _api.offlineStatus.removeListener(_offlineChanged);
     _api.cachedReportsSyncedAt.removeListener(_offlineChanged);
     _queryController.dispose();

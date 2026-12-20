@@ -525,6 +525,32 @@ class ReportRepository {
     }).toList();
   }
 
+  /// Deletes the owner's report. Its photos, matches, pickup requests and
+  /// moderation flags go with it; chats and safety reports stay. Returns
+  /// whether the report was deleted.
+  Future<bool> deleteReport({
+    required String reportId,
+    required String userId,
+  }) async {
+    final rows = await _database.execute(
+      '''WITH flags AS (
+        DELETE FROM report_flags f USING item_reports r
+        WHERE f.report_id = r.report_id AND r.report_id = \$1 AND r.user_id = \$2
+      )
+      DELETE FROM item_reports r WHERE r.report_id = \$1 AND r.user_id = \$2
+      RETURNING ARRAY(SELECT photo_url FROM item_photos p
+        WHERE p.report_id = r.report_id)''',
+      parameters: [reportId, userId],
+    );
+    if (rows.isEmpty) return false;
+    try {
+      await _storage.remove((rows.first[0]! as List).cast<String>());
+    } catch (_) {
+      // The report is gone; a stored photo file can be cleaned up later.
+    }
+    return true;
+  }
+
   Future<bool> closeReport({
     required String reportId,
     required String userId,

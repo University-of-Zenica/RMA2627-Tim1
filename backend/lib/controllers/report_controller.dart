@@ -148,6 +148,19 @@ class ReportController {
     return jsonResponse(200, {'matches': matches});
   }
 
+  Future<Response> delete(Request request, String reportId) async {
+    if (!isUuid(reportId)) {
+      return jsonResponse(400, {'message': 'ID prijave nije ispravan.'});
+    }
+    final deleted = await _repository.deleteReport(
+      reportId: reportId,
+      userId: userIdOf(request),
+    );
+    return deleted
+        ? jsonResponse(200, {'deleted': true})
+        : jsonResponse(404, {'message': 'Prijava nije pronađena.'});
+  }
+
   Future<Response> close(Request request, String reportId) async {
     if (!isUuid(reportId)) {
       return jsonResponse(400, {'message': 'ID prijave nije ispravan.'});

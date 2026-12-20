@@ -365,7 +365,9 @@ class LostlyApiService {
   final AuthStorage _authStorage;
   final LocalStateStorage _localStateStorage;
   final DeviceLocationReader deviceLocation;
-  final reportPublicationCount = ValueNotifier<int>(0);
+
+  /// Changes when the user publishes or deletes a report.
+  final reportsChanged = ValueNotifier<int>(0);
   final offlineStatus = ValueNotifier(false);
   final cachedReportsSyncedAt = ValueNotifier<DateTime?>(null);
   String? _accessToken;
@@ -902,6 +904,11 @@ class LostlyApiService {
         .toList();
   }
 
+  Future<void> deleteReport(String reportId) async {
+    await _request('DELETE', '/reports/$reportId', body: {});
+    reportsChanged.value++;
+  }
+
   Future<void> closeReport({
     required String reportId,
     required String reason,
@@ -1106,7 +1113,7 @@ class LostlyApiService {
   Future<ItemReport> publishReport(Map<String, Object?> draft) async {
     final json = await _request('POST', '/reports', body: draft);
     final report = ItemReport.fromJson(json['report'] as Map<String, dynamic>);
-    reportPublicationCount.value++;
+    reportsChanged.value++;
     return report;
   }
 

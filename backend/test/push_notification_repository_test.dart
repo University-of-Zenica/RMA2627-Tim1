@@ -147,6 +147,35 @@ void main() {
       final declined = latest(await repository.list(second), 'rejected');
       expect(declined['matchId'], match);
       expect(await reports.requestPickup(found, match, second, 'Red'), isFalse);
+
+      // Only the finder deletes the found report, flags and photo included.
+      await db.execute(
+        "INSERT INTO report_flags (report_id, user_id, reason) VALUES (\$1, \$2, 'SPAM')",
+        parameters: [found, second],
+      );
+      await db.execute(
+        "INSERT INTO item_photos (report_id, photo_url) VALUES (\$1, 'items/x/a.jpg')",
+        parameters: [found],
+      );
+      expect(
+        await reports.deleteReport(reportId: found, userId: second),
+        isFalse,
+      );
+      expect(
+        await reports.deleteReport(reportId: found, userId: first),
+        isTrue,
+      );
+      for (final sql in [
+        'SELECT 1 FROM item_reports WHERE report_id = \$1',
+        'SELECT 1 FROM matches WHERE found_report_id = \$1',
+        'SELECT 1 FROM report_flags WHERE report_id = \$1',
+      ]) {
+        expect(await db.execute(sql, parameters: [found]), isEmpty);
+      }
+      expect(
+        await reports.deleteReport(reportId: found, userId: first),
+        isFalse,
+      );
     },
     skip: port == null
         ? 'Set LOSTLY_PUSH_TEST_PORT for a temporary PostgreSQL server'

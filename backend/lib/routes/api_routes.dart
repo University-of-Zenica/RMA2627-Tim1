@@ -128,6 +128,7 @@ class ApiRoutes {
       ..patch('/api/users/me/settings', settings.update)
       ..patch('/api/reports/<reportId>', report.update)
       ..post('/api/reports/<reportId>/close', report.close)
+      ..delete('/api/reports/<reportId>', report.delete)
       ..post('/api/reports/<reportId>/incident', report.flagPotentialTheft)
       ..post('/api/reports/<id>/incidents', report.createIncident)
       ..get('/api/incidents', report.incidents)

@@ -104,6 +104,43 @@ class _MyReportScreenState extends State<MyReportScreen> {
     }
   }
 
+  Future<void> _deleteReport() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LocalizedText('Obrisati prijavu?', 'Delete report?'),
+        content: const LocalizedText(
+          'Prijava, njene fotografije i zahtjevi za preuzimanje bit će trajno obrisani.',
+          'The report, its photos and pickup requests will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LocalizedText('Odustani', 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const LocalizedText('Obriši', 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await widget.apiService.deleteReport(_report.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } on LostlyApiException catch (error) {
+      if (mounted) context.showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   Future<void> _reportProblem() async {
     if (await reportProblem(context, widget.apiService, _report) == true &&
         mounted) {
@@ -208,6 +245,11 @@ class _MyReportScreenState extends State<MyReportScreen> {
             onPressed: _isSubmitting ? null : _editReport,
             icon: const Icon(Icons.edit_outlined),
           ),
+        IconButton(
+          tooltip: context.tr('Obriši prijavu', 'Delete report'),
+          onPressed: _isSubmitting ? null : _deleteReport,
+          icon: const Icon(Icons.delete_outline),
+        ),
         const SizedBox(width: 8),
       ],
     ),
