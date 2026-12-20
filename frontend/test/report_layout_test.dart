@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lostly/app/language.dart';
 import 'package:lostly/models/item_report.dart';
+import 'package:lostly/models/lostly_user.dart';
 import 'package:lostly/navigation/lostly_navigation.dart';
 import 'package:lostly/screens/profile_screen.dart';
 import 'package:lostly/services/lostly_api_service.dart';
@@ -55,7 +56,7 @@ void main() {
             body: MyReportScreen(report: report, apiService: api),
             bottomNavigationBar: LostlyNavigation(
               selectedIndex: 2,
-              onDestinationSelected: (_) {},
+              user: const LostlyUser(id: 'u', name: 'Test', email: 't@t.ba'),
               apiService: api,
             ),
           ),

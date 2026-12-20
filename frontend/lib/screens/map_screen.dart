@@ -14,12 +14,9 @@ import '../models/event_zone.dart';
 import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
-import 'chat_list_screen.dart';
-import 'communities_screen.dart';
 import 'home_screen.dart';
 import 'item_details_screen.dart';
 import 'location_permission_screen.dart';
-import 'profile_screen.dart';
 import '../app/messages.dart';
 
 /// Posvjetljuje mapu i smanjuje boje da se pinovi bolje vide.
@@ -414,9 +411,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  void _open(Widget screen) =>
-      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
-
   void _showMapCredits() {
     showDialog<void>(
       context: context,
@@ -427,18 +421,6 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ),
     );
-  }
-
-  void _navigate(int index) {
-    if (index == 0) {
-      Navigator.of(context)
-          .popUntil((route) => route.settings.name == '/home' || route.isFirst);
-    }
-    if (index == 2) {
-      _open(CommunitiesScreen(user: user, api: api));
-    }
-    if (index == 3) _open(ChatListScreen(user: user, apiService: api));
-    if (index == 4) _open(ProfileScreen(user: user, apiService: api));
   }
 
   @override
@@ -547,7 +529,7 @@ class _MapScreenState extends State<MapScreen> {
       bottomNavigationBar: LostlyNavigation(
         apiService: api,
         selectedIndex: 1,
-        onDestinationSelected: _navigate,
+        user: user,
       ),
     );
   }

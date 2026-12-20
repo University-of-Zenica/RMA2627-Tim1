@@ -1,12 +1,21 @@
-import '../app/language.dart';
-import '../components/profile_surface.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/language.dart';
+import '../components/profile_surface.dart';
+import '../models/lostly_user.dart';
+import '../screens/chat_list_screen.dart';
+import '../screens/communities_screen.dart';
+import '../screens/map_screen.dart';
+import '../screens/profile_screen.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
+
+/// Vraća korisnika na početni ekran.
+void goHome(BuildContext context) =>
+    Navigator.of(context)
+        .popUntil((route) => route.settings.name == '/home' || route.isFirst);
 
 class ReportSuccessHomeAction extends StatelessWidget {
   const ReportSuccessHomeAction({super.key, this.foregroundColor});
@@ -14,8 +23,7 @@ class ReportSuccessHomeAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: () => Navigator.of(context)
-        .popUntil((route) => route.settings.name == '/home' || route.isFirst),
+    onPressed: () => goHome(context),
     style: TextButton.styleFrom(
       foregroundColor: foregroundColor,
       minimumSize: const Size.fromHeight(48),
@@ -24,20 +32,28 @@ class ReportSuccessHomeAction extends StatelessWidget {
   );
 }
 
-/// Donja navigacija s brojem nepročitanih poruka.
+/// Donja navigacija s brojem nepročitanih poruka; sama otvara ekrane.
 class LostlyNavigation extends StatefulWidget {
   const LostlyNavigation({
     super.key,
     required this.selectedIndex,
-    required this.onDestinationSelected,
+    required this.user,
     required this.apiService,
     this.unreadMessages = 0,
+    this.map,
+    this.onReturn,
   });
 
   final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
+  final LostlyUser user;
   final LostlyApiService apiService;
   final int unreadMessages;
+
+  /// Mapa s filterima trenutnog ekrana, umjesto obične mape.
+  final Widget Function()? map;
+
+  /// Poziva se kada se korisnik vrati s otvorenog ekrana.
+  final VoidCallback? onReturn;
 
   @override
   State<LostlyNavigation> createState() => _LostlyNavigationState();
@@ -87,6 +103,23 @@ class _LostlyNavigationState extends State<LostlyNavigation> {
     } on LostlyApiException {
       // Sljedeća provjera pokušava ponovo.
     }
+  }
+
+  Future<void> _open(int index) async {
+    if (index == 0) return goHome(context);
+    if (index == widget.selectedIndex) return;
+    final (user, api) = (widget.user, widget.apiService);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => switch (index) {
+          1 => widget.map?.call() ?? MapScreen(api: api, user: user),
+          2 => CommunitiesScreen(user: user, api: api),
+          3 => ChatListScreen(user: user, apiService: api),
+          _ => ProfileScreen(user: user, apiService: api),
+        },
+      ),
+    );
+    if (mounted) widget.onReturn?.call();
   }
 
   Widget _chatIcon(IconData icon) => Badge.count(
@@ -157,7 +190,7 @@ class _LostlyNavigationState extends State<LostlyNavigation> {
         message: label,
         excludeFromSemantics: true,
         child: InkWell(
-          onTap: () => widget.onDestinationSelected(index),
+          onTap: () => _open(index),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(

@@ -40,7 +40,13 @@ void main() {
             if (request.method == 'GET') {
               final history = request.url.path.endsWith('/incidents');
               return http.Response(
-                jsonEncode(history ? {'incidents': [receipt]} : receipt),
+                jsonEncode(
+                  history
+                      ? {
+                          'incidents': [receipt],
+                        }
+                      : receipt,
+                ),
                 200,
                 headers: {'content-type': 'application/json; charset=utf-8'},
               );

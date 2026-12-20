@@ -11,12 +11,9 @@ import '../models/lostly_user.dart';
 import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
-import 'chat_list_screen.dart';
 import 'community_create_screen.dart';
 import 'community_detail_screen.dart';
 import 'community_join_screen.dart';
-import 'map_screen.dart';
-import 'profile_screen.dart';
 import '../app/messages.dart';
 
 class CommunitiesScreen extends StatefulWidget {
@@ -143,33 +140,6 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   void _message(String message) => context.showMessage(message);
-
-  void _navigate(int index) {
-    if (index == 0) {
-      Navigator.of(context)
-          .popUntil((route) => route.settings.name == '/home' || route.isFirst);
-    } else if (index == 1) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => MapScreen(api: widget.api, user: widget.user),
-        ),
-      );
-    } else if (index == 3) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              ChatListScreen(user: widget.user, apiService: widget.api),
-        ),
-      );
-    } else if (index == 4) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              ProfileScreen(user: widget.user, apiService: widget.api),
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -320,7 +290,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     bottomNavigationBar: LostlyNavigation(
       apiService: widget.api,
       selectedIndex: 2,
-      onDestinationSelected: _navigate,
+      user: widget.user,
     ),
   );
 }

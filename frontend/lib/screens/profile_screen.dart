@@ -1,5 +1,4 @@
 import 'item_details_screen.dart';
-import 'map_screen.dart';
 import 'matches_screen.dart';
 import '../app/language.dart';
 import 'incident_receipt.dart';
@@ -14,9 +13,7 @@ import '../models/lostly_user.dart';
 import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
-import 'chat_list_screen.dart';
 import 'chat_screen.dart';
-import 'communities_screen.dart';
 import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import 'admin_screen.dart';
@@ -104,16 +101,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     ),
   );
-
-  Future<void> _openChats() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ChatListScreen(user: _user, apiService: widget.apiService),
-      ),
-    );
-    if (mounted) _reload();
-  }
 
   Future<void> _openReport(ItemReport report) async {
     await Navigator.of(context).push<bool>(
@@ -384,29 +371,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         apiService: widget.apiService,
         selectedIndex: 4,
         unreadMessages: snapshot.data?.summary.unreadMessages ?? 0,
-        onDestinationSelected: (index) {
-          if (index == 0) {
-            Navigator.of(context).popUntil(
-              (route) => route.settings.name == '/home' || route.isFirst,
-            );
-          } else if (index == 2) {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    CommunitiesScreen(user: _user, api: widget.apiService),
-              ),
-            );
-          } else if (index == 3) {
-            _openChats();
-          } else if (index == 1) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => MapScreen(api: widget.apiService, user: _user),
-              ),
-            );
-          }
-        },
+        user: _user,
+        onReturn: _reload,
       ),
     ),
   );

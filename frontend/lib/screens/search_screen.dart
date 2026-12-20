@@ -188,17 +188,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   }
 
   /// Otvara mapu s istom pretragom i filterima.
-  void _openMap() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => MapScreen(
-        api: widget.api,
-        user: widget.user,
-        query: _searchInput.text.trim(),
-        filters: _filters,
-        oldest: _oldest,
-      ),
-    ),
+  MapScreen _map() => MapScreen(
+    api: widget.api,
+    user: widget.user,
+    query: _searchInput.text.trim(),
+    filters: _filters,
+    oldest: _oldest,
   );
+
+  void _openMap() =>
+      Navigator.of(context)
+          .push<void>(MaterialPageRoute<void>(builder: (_) => _map()));
 
   @override
   Widget build(BuildContext context) {
@@ -395,34 +395,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       bottomNavigationBar: LostlyNavigation(
         apiService: widget.api,
         selectedIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 0) {
-            Navigator.pop(context);
-          } else if (index == 1) {
-            _openMap();
-          } else if (index == 2) {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    CommunitiesScreen(user: widget.user, api: widget.api),
-              ),
-            );
-          } else if (index == 3) {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ChatListScreen(user: widget.user, apiService: widget.api),
-              ),
-            );
-          } else if (index == 4) {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ProfileScreen(user: widget.user, apiService: widget.api),
-              ),
-            );
-          }
-        },
+        user: widget.user,
+        map: _map,
       ),
     );
   }

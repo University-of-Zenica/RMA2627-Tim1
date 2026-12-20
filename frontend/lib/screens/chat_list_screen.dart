@@ -12,9 +12,6 @@ import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
 import 'chat_screen.dart';
-import 'communities_screen.dart';
-import 'map_screen.dart';
-import 'profile_screen.dart';
 import '../app/messages.dart';
 
 enum _Filter { all, unread, requests }
@@ -67,33 +64,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   void _showSoon(String feature) =>
       context.showMessage('$feature uskoro stiže.');
-
-  void _onDestination(int index) {
-    if (index == 0) {
-      Navigator.of(context)
-          .popUntil((route) => route.settings.name == '/home' || route.isFirst);
-    } else if (index == 1) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => MapScreen(api: widget.apiService, user: widget.user),
-        ),
-      );
-    } else if (index == 4) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) =>
-              ProfileScreen(user: widget.user, apiService: widget.apiService),
-        ),
-      );
-    } else if (index == 2) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              CommunitiesScreen(user: widget.user, api: widget.apiService),
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +176,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       bottomNavigationBar: LostlyNavigation(
         apiService: widget.apiService,
         selectedIndex: 3,
-        onDestinationSelected: _onDestination,
+        user: widget.user,
       ),
     );
   }

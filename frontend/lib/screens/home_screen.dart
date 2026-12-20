@@ -11,13 +11,10 @@ import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
 import '../config/config.dart';
-import 'chat_list_screen.dart';
-import 'communities_screen.dart';
 import 'report_item_screen.dart';
 import '../app/language.dart';
 import '../components/report_photo.dart';
 import '../components/skeleton_report_card.dart';
-import 'profile_screen.dart';
 import 'item_details_screen.dart';
 import 'map_screen.dart';
 import 'matches_screen.dart';
@@ -159,47 +156,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (user != null) _user = user;
       _reload();
     });
-  }
-
-  Future<void> _openProfile() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ProfileScreen(user: _user, apiService: _api),
-      ),
-    );
-    await _refreshHome();
-  }
-
-  Future<void> _openMap() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => MapScreen(
-          api: _api,
-          user: _user,
-          filters: SearchFilters(city: _city, radiusKm: null),
-          oldest: _oldestFirst,
-        ),
-      ),
-    );
-    await _refreshHome();
-  }
-
-  Future<void> _openChats() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ChatListScreen(user: _user, apiService: _api),
-      ),
-    );
-    await _refreshHome();
-  }
-
-  Future<void> _openCommunities() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CommunitiesScreen(user: _user, api: _api),
-      ),
-    );
-    if (mounted) await _refreshHome();
   }
 
   SearchFilters _withCity(SearchFilters filters) =>
@@ -464,17 +420,14 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: LostlyNavigation(
         apiService: _api,
         selectedIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 1) {
-            _openMap();
-          } else if (index == 2) {
-            _openCommunities();
-          } else if (index == 3) {
-            _openChats();
-          } else if (index == 4) {
-            _openProfile();
-          }
-        },
+        user: _user,
+        map: () => MapScreen(
+          api: _api,
+          user: _user,
+          filters: SearchFilters(city: _city, radiusKm: null),
+          oldest: _oldestFirst,
+        ),
+        onReturn: _refreshHome,
       ),
     );
   }
