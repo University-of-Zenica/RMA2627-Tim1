@@ -65,9 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             EditProfileScreen(user: _user, apiService: widget.apiService),
       ),
     );
-    if (updatedUser != null && mounted) {
-      setState(() => _user = updatedUser);
-    }
+    if (updatedUser != null && mounted) setState(() => _user = updatedUser);
   }
 
   void _openSettings() {

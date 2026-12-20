@@ -494,9 +494,7 @@ class _SearchFiltersSheetState extends State<_SearchFiltersSheet> {
             TextButton(
               onPressed: () async {
                 final point = await widget.api.locate(requestPermission: true);
-                if (ctx.mounted && point != null) {
-                  Navigator.pop(ctx, point);
-                }
+                if (ctx.mounted && point != null) Navigator.pop(ctx, point);
               },
               child: Text(ctx.tr('Moja lokacija', 'My location')),
             ),
@@ -507,9 +505,7 @@ class _SearchFiltersSheetState extends State<_SearchFiltersSheet> {
         ],
       ),
     );
-    if (mounted && point != null) {
-      _change((f) => f.copyWith(center: point));
-    }
+    if (mounted && point != null) _change((f) => f.copyWith(center: point));
   }
 
   Future<void> _refreshCount() async {

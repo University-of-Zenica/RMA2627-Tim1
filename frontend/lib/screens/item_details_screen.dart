@@ -80,19 +80,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     try {
       await widget.api.flagReport(widget.report.id, reason);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: LocalizedText(
-              'Prijava je poslana na pregled.',
-              'Report submitted for review.',
-            ),
+        context.showMessage(
+          context.tr(
+            'Prijava je poslana na pregled.',
+            'Report submitted for review.',
           ),
         );
       }
     } on LostlyApiException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
+      if (mounted) context.showMessage(error.message);
     }
   }
 
@@ -113,9 +109,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         Navigator.pop(context, true);
       }
     } on LostlyApiException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
+      if (mounted) context.showMessage(error.message);
     }
   }
 
@@ -191,9 +185,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         }
       }
     } on LostlyApiException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
+      if (mounted) context.showMessage(error.message);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -309,14 +301,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                                 );
                                               } catch (_) {
                                                 if (context.mounted) {
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    const SnackBar(
-                                                      content: LocalizedText(
-                                                        'Prijavu nije moguće podijeliti.',
-                                                        'Could not share the report.',
-                                                      ),
+                                                  context.showMessage(
+                                                    context.tr(
+                                                      'Prijavu nije moguće podijeliti.',
+                                                      'Could not share the report.',
                                                     ),
                                                   );
                                                 }
@@ -346,15 +334,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                           ClipboardData(text: r.code),
                                         );
                                         if (context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                                const SnackBar(
-                                                  content: LocalizedText(
-                                                    'Šifra kopirana.',
-                                                    'Code copied.',
-                                                  ),
-                                                ),
-                                              );
+                                          context.showMessage(
+                                            context.tr(
+                                              'Šifra kopirana.',
+                                              'Code copied.',
+                                            ),
+                                          );
                                         }
                                       },
                                       itemBuilder: (_) => [

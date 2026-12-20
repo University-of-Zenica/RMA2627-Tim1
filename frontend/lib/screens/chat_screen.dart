@@ -74,9 +74,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (image == null) _controller.clear();
       await _load();
     } on LostlyApiException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
+      if (mounted) context.showMessage(error.message);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }

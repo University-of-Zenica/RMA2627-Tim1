@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../app/messages.dart';
+
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
@@ -456,12 +459,10 @@ Future<void> openIncidentReceipt(
     );
   } on LostlyApiException {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: LocalizedText(
-            'Prijavu nije moguće učitati.',
-            'Could not load the report.',
-          ),
+      context.showMessage(
+        context.tr(
+          'Prijavu nije moguće učitati.',
+          'Could not load the report.',
         ),
       );
     }
@@ -576,12 +577,10 @@ class _SafetyReportsState extends State<_SafetyReports> {
       }
     } on LostlyApiException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: LocalizedText(
-              'Prijavu nije moguće učitati.',
-              'Could not load the report.',
-            ),
+        context.showMessage(
+          context.tr(
+            'Prijavu nije moguće učitati.',
+            'Could not load the report.',
           ),
         );
       }
@@ -1078,13 +1077,8 @@ class _IncidentPdfState extends State<_IncidentPdf> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: LocalizedText(
-              'PDF nije moguće izvesti.',
-              'Could not export the PDF.',
-            ),
-          ),
+        context.showMessage(
+          context.tr('PDF nije moguće izvesti.', 'Could not export the PDF.'),
         );
       }
     } finally {

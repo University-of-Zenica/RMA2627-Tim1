@@ -207,9 +207,7 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
           ),
         ),
       );
-      if (showItems == true && mounted) {
-        setState(() => _tab = 0);
-      }
+      if (showItems == true && mounted) setState(() => _tab = 0);
       if (mounted) _load();
     } on LostlyApiException {
       if (mounted) {

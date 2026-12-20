@@ -1256,12 +1256,10 @@ class _EditReportSheetState extends State<_EditReportSheet> {
   Future<void> _save() async {
     final title = _titleController.text.trim();
     if (title.isEmpty || title.length > 180) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: LocalizedText(
-            'Unesite naziv do 180 znakova.',
-            'Enter a name of up to 180 characters.',
-          ),
+      context.showMessage(
+        context.tr(
+          'Unesite naziv do 180 znakova.',
+          'Enter a name of up to 180 characters.',
         ),
       );
       return;
@@ -1292,9 +1290,7 @@ class _EditReportSheetState extends State<_EditReportSheet> {
         );
       }
     } on LostlyApiException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
+      if (mounted) context.showMessage(error.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

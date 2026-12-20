@@ -132,9 +132,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                           ),
                         ),
                       );
-                      if (changed == true && mounted) {
-                        await reload();
-                      }
+                      if (changed == true && mounted) await reload();
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(14),

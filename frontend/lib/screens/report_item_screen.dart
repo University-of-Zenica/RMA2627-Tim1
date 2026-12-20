@@ -91,9 +91,7 @@ class _ReportItemScreenState extends State<ReportItemScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialLocation != null) {
-      _place.text = widget.initialLocation!;
-    }
+    if (widget.initialLocation != null) _place.text = widget.initialLocation!;
     _communityId = widget.initialCommunityId;
     _communityName = widget.initialCommunityName;
     _eventId = widget.initialEventId;

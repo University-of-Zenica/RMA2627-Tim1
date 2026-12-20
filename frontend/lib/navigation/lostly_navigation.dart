@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/messages.dart';
+
 import '../app/language.dart';
 import '../components/profile_surface.dart';
 import '../models/lostly_user.dart';
@@ -90,13 +92,8 @@ class _LostlyNavigationState extends State<LostlyNavigation> {
           unread > _unread! &&
           !widget.apiService.pushNotificationsActive &&
           widget.apiService.preferences.value.notifyMessages) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: LocalizedText(
-              'Imate novu poruku.',
-              'You have a new message.',
-            ),
-          ),
+        context.showMessage(
+          context.tr('Imate novu poruku.', 'You have a new message.'),
         );
       }
       setState(() => _unread = unread);

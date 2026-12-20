@@ -339,9 +339,7 @@ class ReportController {
   }
 
   Future<Response> details(Request request, String id) async {
-    if (!isUuid(id)) {
-      return jsonResponse(400, {'message': 'Neispravan ID.'});
-    }
+    if (!isUuid(id)) return jsonResponse(400, {'message': 'Neispravan ID.'});
     final result = await _repository.details(id, userIdOf(request));
     return result == null
         ? jsonResponse(404, {'message': 'Prijava nije dostupna.'})

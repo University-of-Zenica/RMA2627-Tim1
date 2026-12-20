@@ -130,9 +130,7 @@ class CommunityRepository {
         VALUES (\$1, \$2, \$3, \$4) RETURNING expires_at''',
         parameters: [communityId, inviteCode, _inviteSlug(inviteCode), userId],
       );
-      if (event != null) {
-        await _insertEvent(tx, communityId, userId, event);
-      }
+      if (event != null) await _insertEvent(tx, communityId, userId, event);
       return (
         communityId,
         {

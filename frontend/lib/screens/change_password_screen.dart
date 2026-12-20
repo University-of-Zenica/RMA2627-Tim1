@@ -48,9 +48,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         currentPassword: current,
         newPassword: password,
       );
-      if (mounted) {
-        Navigator.of(context).pop(true);
-      }
+      if (mounted) Navigator.of(context).pop(true);
     } on LostlyApiException catch (error) {
       if (mounted) _message(error.message);
     } finally {

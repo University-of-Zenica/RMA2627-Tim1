@@ -87,8 +87,7 @@ class AdminController {
     id,
     const {'stolen', 'request_info', 'remove', 'dismiss'},
     noteRequiredFor: 'request_info',
-    (admin, action, note, _) =>
-        repository.review(id, admin, action, note),
+    (admin, action, note, _) => repository.review(id, admin, action, note),
   );
 
   /// Runs [handle] for an administrator; [id], when given, must be a UUID.
