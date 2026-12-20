@@ -305,10 +305,7 @@ Future<bool?> reportProblem(
 ) async {
   final kind = await _pickKind(context, report);
   if (kind == null || !context.mounted) return null;
-  return Navigator.push<bool>(
-    context,
-    MaterialPageRoute(builder: (_) => _IncidentForm(api, report, kind)),
-  );
+  return context.open<bool>(_IncidentForm(api, report, kind));
 }
 
 class _IncidentForm extends StatefulWidget {
@@ -470,15 +467,12 @@ class _IncidentFormState extends State<_IncidentForm> {
         'photos': photos,
       });
       if (!mounted) return;
-      await Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => IncidentReceipt(
-            incident: incident,
-            api: widget.api,
-            report: widget.report,
-            submitted: true,
-          ),
+      await context.open(
+        IncidentReceipt(
+          incident: incident,
+          api: widget.api,
+          report: widget.report,
+          submitted: true,
         ),
       );
       if (mounted && ModalRoute.isCurrentOf(context) == true) {

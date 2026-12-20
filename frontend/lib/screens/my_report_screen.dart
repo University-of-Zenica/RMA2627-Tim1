@@ -159,11 +159,7 @@ class _MyReportScreenState extends State<MyReportScreen> {
     try {
       final chat = await widget.apiService.openChat(match.id);
       if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => ChatScreen(chat: chat, apiService: widget.apiService),
-        ),
-      );
+      await context.open(ChatScreen(chat: chat, apiService: widget.apiService));
     } on LostlyApiException catch (error) {
       if (mounted) context.showMessage(error.message);
     }
@@ -196,12 +192,8 @@ class _MyReportScreenState extends State<MyReportScreen> {
   /// The owner reviews a possible match and can ask the finder for it.
   Future<void> _openMatch(ReportMatch match) async {
     Navigator.pop(context);
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            MatchDetailsScreen(api: widget.apiService, matchId: match.id),
-      ),
+    await context.open(
+      MatchDetailsScreen(api: widget.apiService, matchId: match.id),
     );
     if (mounted) _retryMatches();
   }
@@ -263,14 +255,11 @@ class _MyReportScreenState extends State<MyReportScreen> {
                 _ReportDetailCard(report: _report),
                 TextButton.icon(
                   icon: const Icon(Icons.photo_library_outlined),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ItemDetailsScreen(
-                        report: _report,
-                        api: widget.apiService,
-                        fromProfile: true,
-                      ),
+                  onPressed: () => context.open(
+                    ItemDetailsScreen(
+                      report: _report,
+                      api: widget.apiService,
+                      fromProfile: true,
                     ),
                   ),
                   label: Text(

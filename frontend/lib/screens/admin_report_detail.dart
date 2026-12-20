@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app/messages.dart';
+
 import '../app/language.dart';
 import '../components/profile_surface.dart';
 import '../components/report_photo.dart';
@@ -9,12 +11,7 @@ Future<void> openAdminReport(
   BuildContext context,
   LostlyApiService api,
   String id,
-) => Navigator.push<void>(
-  context,
-  MaterialPageRoute(
-    builder: (_) => _AdminReport(api: api, id: id),
-  ),
-);
+) => context.open(_AdminReport(api: api, id: id));
 
 class _AdminReport extends StatefulWidget {
   const _AdminReport({required this.api, required this.id});

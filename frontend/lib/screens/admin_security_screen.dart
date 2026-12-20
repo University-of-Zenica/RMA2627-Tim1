@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app/messages.dart';
+
 import '../app/language.dart';
 import '../components/report_photo.dart';
 import '../services/lostly_api_service.dart';
@@ -152,13 +154,10 @@ class _AdminSecurityScreenState extends State<AdminSecurityScreen> {
                         ].join(' · '),
                       ),
                       onTap: () async {
-                        await Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => _AdminIncident(
-                              api: widget.api,
-                              id: entry['id'] as String,
-                            ),
+                        await context.open(
+                          _AdminIncident(
+                            api: widget.api,
+                            id: entry['id'] as String,
                           ),
                         );
                         if (!mounted) return;

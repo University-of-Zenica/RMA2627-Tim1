@@ -291,12 +291,7 @@ class IncidentReceipt extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ElevatedButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => _IncidentPdf(incident, report),
-                  ),
-                ),
+                onPressed: () => context.open(_IncidentPdf(incident, report)),
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 label: const LocalizedText(
                   'Preuzmi PDF izvještaj',
@@ -438,10 +433,7 @@ class _Step extends StatelessWidget {
 }
 
 Future<void> openSafetyReports(BuildContext context, LostlyApiService api) =>
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => _SafetyReports(api)),
-    );
+    context.open(_SafetyReports(api));
 
 Future<void> openIncidentReceipt(
   BuildContext context,
@@ -451,12 +443,7 @@ Future<void> openIncidentReceipt(
   try {
     final incident = await api.getIncident(id);
     if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => IncidentReceipt(incident: incident, api: api),
-      ),
-    );
+    await context.open(IncidentReceipt(incident: incident, api: api));
   } on LostlyApiException {
     if (context.mounted) {
       context.showMessage(
@@ -550,10 +537,7 @@ Widget incidentTabs(
 Future<void> openIncidentPdf(
   BuildContext context,
   Map<String, dynamic> incident,
-) => Navigator.push<void>(
-  context,
-  MaterialPageRoute(builder: (_) => _IncidentPdf(incident, null)),
-);
+) => context.open(_IncidentPdf(incident, null));
 
 class _SafetyReportsState extends State<_SafetyReports> {
   late var reports = widget.api.getIncidents();

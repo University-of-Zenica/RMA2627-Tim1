@@ -4,6 +4,8 @@ import '../app/language.dart';
 
 import 'package:flutter/material.dart';
 
+import '../app/messages.dart';
+
 import '../theme/colors.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -98,12 +100,7 @@ class WelcomeScreen extends StatelessWidget {
                           backgroundColor: LostlyColors.signal,
                           minimumSize: Size.fromHeight(compact ? 48 : 56),
                         ),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterScreen(),
-                          ),
-                        ),
+                        onPressed: () => context.open(const RegisterScreen()),
                         child: const LocalizedText(
                           'Kreiraj račun',
                           'Create an account',
@@ -117,12 +114,7 @@ class WelcomeScreen extends StatelessWidget {
                           foregroundColor: context.welcomeText,
                           side: BorderSide(color: context.welcomeText),
                         ),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const LoginScreen(),
-                          ),
-                        ),
+                        onPressed: () => context.open(const LoginScreen()),
                         child: const LocalizedText(
                           'Već imam račun',
                           'I already have an account',

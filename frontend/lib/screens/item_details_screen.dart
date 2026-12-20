@@ -98,12 +98,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       if (!mounted) return;
       final report = mine.where((r) => r.id == widget.report.id).firstOrNull;
       if (report == null) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>
-              MyReportScreen(report: report, apiService: widget.api),
-        ),
+      await context.open(
+        MyReportScreen(report: report, apiService: widget.api),
       );
       if (mounted && ModalRoute.isCurrentOf(context) == true) {
         Navigator.pop(context, true);
@@ -158,13 +154,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
           ),
         );
         if (!mounted || create != true) return;
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ReportItemScreen(
-              api: widget.api,
-              initialFound: !widget.report.isFound,
-            ),
+        await context.open(
+          ReportItemScreen(
+            api: widget.api,
+            initialFound: !widget.report.isFound,
           ),
         );
         if (mounted && ModalRoute.isCurrentOf(context) == true) {
@@ -176,12 +169,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       } else {
         final chat = await widget.api.openChat(match);
         if (mounted) {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ChatScreen(chat: chat, apiService: widget.api),
-            ),
-          );
+          await context.open(ChatScreen(chat: chat, apiService: widget.api));
         }
       }
     } on LostlyApiException catch (error) {

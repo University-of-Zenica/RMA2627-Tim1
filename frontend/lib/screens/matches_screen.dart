@@ -70,10 +70,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
   );
 
   Future<void> _openDetails(MatchDetails match) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => MatchDetailsScreen(api: widget.api, matchId: match.id),
-      ),
+    await context.open<bool>(
+      MatchDetailsScreen(api: widget.api, matchId: match.id),
     );
     if (mounted) await _refresh();
   }
@@ -84,14 +82,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (!mounted) return;
       final item = reports.where((item) => item.id == report.id).firstOrNull;
       if (item == null) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => MyReportScreen(
-            report: item,
-            apiService: widget.api,
-            editOnOpen: true,
-          ),
-        ),
+      await context.open(
+        MyReportScreen(report: item, apiService: widget.api, editOnOpen: true),
       );
       if (mounted) await _refresh();
     } on LostlyApiException catch (error) {
@@ -107,13 +99,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
           .where((item) => item.id == report.id)
           .firstOrNull;
       if (lostReport == null) return;
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => _FoundReportsScreen(
-            api: widget.api,
-            category: lostReport.category,
-          ),
-        ),
+      context.open(
+        _FoundReportsScreen(api: widget.api, category: lostReport.category),
       );
     } on LostlyApiException catch (error) {
       if (mounted) context.showMessage(error.message);
@@ -975,11 +962,8 @@ class _FoundReportsScreenState extends State<_FoundReportsScreen> {
                 title: Text(report.title),
                 subtitle: Text(report.location ?? report.category),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ItemDetailsScreen(report: report, api: widget.api),
-                  ),
+                onTap: () => context.open(
+                  ItemDetailsScreen(report: report, api: widget.api),
                 ),
               ),
             );

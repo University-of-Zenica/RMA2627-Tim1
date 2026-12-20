@@ -1,6 +1,9 @@
 import '../components/profile_surface.dart';
 
 import 'package:flutter/material.dart';
+
+import '../app/messages.dart';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -98,9 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openMatches() async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => MatchesScreen(api: _api)));
+    await context.open(MatchesScreen(api: _api));
     if (!mounted) return;
     setState(() {
       _matches = _loadMatches();
@@ -134,14 +135,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }) async {
     final query = _queryController.text.trim();
     FocusScope.of(context).unfocus();
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => SearchResultsScreen(
-          api: _api,
-          user: _user,
-          query: query,
-          filters: _withCity(filters),
-        ),
+    await context.open(
+      SearchResultsScreen(
+        api: _api,
+        user: _user,
+        query: query,
+        filters: _withCity(filters),
       ),
     );
     if (!mounted) return;
@@ -215,11 +214,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   IconButton(
                     tooltip: context.tr('Obavijesti', 'Notifications'),
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => NotificationsScreen(apiService: _api),
-                      ),
-                    ),
+                    onPressed: () =>
+                        context.open(NotificationsScreen(apiService: _api)),
                     icon: const Icon(Icons.notifications_none),
                   ),
                 ],
@@ -407,9 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _api.offlineStatus.value
             ? null
-            : () => Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => ReportItemScreen(api: _api)),
-              ),
+            : () => context.open<bool>(ReportItemScreen(api: _api)),
         backgroundColor: _api.offlineStatus.value
             ? context.panelOutline
             : LostlyColors.signal,
@@ -710,10 +704,8 @@ class _ReportCard extends StatelessWidget {
     final statusColor = report.isFound ? LostlyColors.found : LostlyColors.lost;
     return InkWell(
       onTap: () async {
-        final changed = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => ItemDetailsScreen(report: report, api: api),
-          ),
+        final changed = await context.open<bool>(
+          ItemDetailsScreen(report: report, api: api),
         );
         if (context.mounted && changed == true) onChanged();
       },

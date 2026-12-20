@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../app/messages.dart';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -127,41 +130,18 @@ class _ReportItemScreenState extends State<ReportItemScreen> {
         ),
       );
       if (!mounted) return;
-      if (resume == true) {
-        _restoreDraft(draft);
-        return;
-      } else {
-        await widget.api.clearSavedReportDraft(scope: _draftScope);
-      }
+      if (resume == true) return _restoreDraft(draft);
+      await widget.api.clearSavedReportDraft(scope: _draftScope);
     }
 
     if (!mounted) return;
-    if (widget.initialCenter != null) {
-      if (_place.text.trim().isEmpty) {
-        _place.text = context.tr('Zona događaja', 'Event zone');
-      }
-      return;
+    if (widget.initialCenter case final center?) {
+      return _setCenter(center, context.tr('Zona događaja', 'Event zone'));
     }
-    final existingLocation = widget.api.searchLocation;
-    if (existingLocation != null) {
-      setState(() {
-        _center = existingLocation;
-        if (_place.text.trim().isEmpty) {
-          _place.text = context.tr('Moja lokacija', 'My location');
-        }
-      });
-      return;
-    }
-    final point = await widget.api.locate();
+    final point = widget.api.searchLocation ?? await widget.api.locate();
     if (!mounted) return;
     if (point != null) {
-      setState(() {
-        _center = point;
-        if (_place.text.trim().isEmpty) {
-          _place.text = context.tr('Moja lokacija', 'My location');
-        }
-      });
-      return;
+      return _setCenter(point, context.tr('Moja lokacija', 'My location'));
     }
     final selected = await LocationPermissionScreen.show(
       context,
@@ -169,13 +149,14 @@ class _ReportItemScreenState extends State<ReportItemScreen> {
       initialCenter: _center,
     );
     if (!mounted || selected == null) return;
-    setState(() {
-      _center = selected;
-      if (_place.text.trim().isEmpty) {
-        _place.text = context.tr('Odabrana lokacija', 'Selected location');
-      }
-    });
+    _setCenter(selected, context.tr('Odabrana lokacija', 'Selected location'));
   }
+
+  /// Postavlja centar mape; prazan naziv mjesta dobija [name].
+  void _setCenter(LatLng point, String name) => setState(() {
+    _center = point;
+    if (_place.text.trim().isEmpty) _place.text = name;
+  });
 
   void _restoreDraft(Map<String, dynamic> draft) {
     final photos = (draft['photos'] as List<dynamic>? ?? const [])
@@ -371,14 +352,8 @@ class _ReportItemScreenState extends State<ReportItemScreen> {
         );
         return;
       }
-      final selectedPoint = point;
-      _map.move(selectedPoint, 16);
-      setState(() {
-        _center = selectedPoint;
-        if (_place.text.trim().isEmpty) {
-          _place.text = context.tr('Moja lokacija', 'My location');
-        }
-      });
+      _map.move(point, 16);
+      _setCenter(point, context.tr('Moja lokacija', 'My location'));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -1694,13 +1669,11 @@ class _ReportItemScreenState extends State<ReportItemScreen> {
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => MyReportScreen(
-                      report: report,
-                      apiService: widget.api,
-                      showMatchesOnOpen: report.matchCount > 0,
-                    ),
+                onPressed: () => context.open(
+                  MyReportScreen(
+                    report: report,
+                    apiService: widget.api,
+                    showMatchesOnOpen: report.matchCount > 0,
                   ),
                 ),
                 icon: Icon(

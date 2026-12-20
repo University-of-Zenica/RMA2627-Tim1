@@ -59,21 +59,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editProfile() async {
-    final updatedUser = await Navigator.of(context).push<LostlyUser>(
-      MaterialPageRoute<LostlyUser>(
-        builder: (_) =>
-            EditProfileScreen(user: _user, apiService: widget.apiService),
-      ),
+    final updatedUser = await context.open<LostlyUser>(
+      EditProfileScreen(user: _user, apiService: widget.apiService),
     );
     if (updatedUser != null && mounted) setState(() => _user = updatedUser);
   }
 
   void _openSettings() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(apiService: widget.apiService),
-      ),
-    );
+    context.open(SettingsScreen(apiService: widget.apiService));
   }
 
   Future<void> _showProfileList(
@@ -101,11 +94,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 
   Future<void> _openReport(ItemReport report) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) =>
-            MyReportScreen(report: report, apiService: widget.apiService),
-      ),
+    await context.open<bool>(
+      MyReportScreen(report: report, apiService: widget.apiService),
     );
     if (mounted) _reload();
   }
@@ -166,13 +156,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     if (_user.isAdmin)
                       TextButton.icon(
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => AdminScreen(
-                              user: _user,
-                              api: widget.apiService,
-                            ),
-                          ),
+                        onPressed: () => context.open(
+                          AdminScreen(user: _user, api: widget.apiService),
                         ),
                         icon: const Icon(Icons.admin_panel_settings_outlined),
                         label: const LocalizedText(

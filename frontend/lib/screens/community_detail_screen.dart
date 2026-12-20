@@ -137,11 +137,8 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
                 title: Text(match.lostTitle),
                 subtitle: Text(match.foundTitle),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        MatchDetailsScreen(api: widget.api, matchId: match.id),
-                  ),
+                onTap: () => context.open(
+                  MatchDetailsScreen(api: widget.api, matchId: match.id),
                 ),
               ),
           ],
@@ -197,14 +194,12 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
     try {
       final fullEvent = await widget.api.getCommunityEvent(event.id);
       if (!mounted) return;
-      final showItems = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(
-          builder: (_) => CommunityLiveEventScreen(
-            community: community,
-            event: fullEvent,
-            api: widget.api,
-            canReport: _isMember,
-          ),
+      final showItems = await context.open<bool>(
+        CommunityLiveEventScreen(
+          community: community,
+          event: fullEvent,
+          api: widget.api,
+          canReport: _isMember,
         ),
       );
       if (showItems == true && mounted) setState(() => _tab = 0);
@@ -279,13 +274,11 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
   Future<void> _report() async {
     final community = _details?.community;
     if (community == null) return;
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => ReportItemScreen(
-          api: widget.api,
-          initialCommunityId: community.id,
-          initialCommunityName: community.name,
-        ),
+    await context.open<bool>(
+      ReportItemScreen(
+        api: widget.api,
+        initialCommunityId: community.id,
+        initialCommunityName: community.name,
       ),
     );
     if (mounted) _load();
@@ -1073,22 +1066,20 @@ class _CommunityLiveEventScreenState extends State<CommunityLiveEventScreen> {
                     Expanded(
                       flex: 2,
                       child: FilledButton(
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ReportItemScreen(
-                              api: widget.api,
-                              initialCommunityId: community.id,
-                              initialCommunityName: community.name,
-                              initialEventId: event.id,
-                              initialEventTitle: event.title,
-                              initialLocation: event.locationText,
-                              initialCenter:
-                                  event.latitude == null ||
-                                      event.longitude == null
-                                  ? null
-                                  : LatLng(event.latitude!, event.longitude!),
-                              initialRadiusMeters: event.radiusMeters,
-                            ),
+                        onPressed: () => context.open(
+                          ReportItemScreen(
+                            api: widget.api,
+                            initialCommunityId: community.id,
+                            initialCommunityName: community.name,
+                            initialEventId: event.id,
+                            initialEventTitle: event.title,
+                            initialLocation: event.locationText,
+                            initialCenter:
+                                event.latitude == null ||
+                                    event.longitude == null
+                                ? null
+                                : LatLng(event.latitude!, event.longitude!),
+                            initialRadiusMeters: event.radiusMeters,
                           ),
                         ),
                         style: profileButtonStyle(

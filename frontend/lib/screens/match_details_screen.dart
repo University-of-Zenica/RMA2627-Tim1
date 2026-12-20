@@ -26,11 +26,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     try {
       final chat = await widget.api.openChat(widget.matchId);
       if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => ChatScreen(chat: chat, apiService: widget.api),
-        ),
-      );
+      await context.open(ChatScreen(chat: chat, apiService: widget.api));
     } on LostlyApiException catch (error) {
       if (mounted) context.showMessage(error.message);
     } finally {

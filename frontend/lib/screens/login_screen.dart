@@ -103,10 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
-            ),
+            onPressed: () => context.open(const ForgotPasswordScreen()),
             child: const LocalizedText(
               'Zaboravljena lozinka?',
               'Forgot password?',

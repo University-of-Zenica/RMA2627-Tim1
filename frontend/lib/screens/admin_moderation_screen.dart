@@ -123,14 +123,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                 child: ProfileSurface(
                   child: InkWell(
                     onTap: () async {
-                      final changed = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => _ModerationDetail(
-                            api: widget.api,
-                            report: report,
-                          ),
-                        ),
+                      final changed = await context.open<bool>(
+                        _ModerationDetail(api: widget.api, report: report),
                       );
                       if (changed == true && mounted) await reload();
                     },
@@ -438,15 +432,12 @@ class _ModerationDetailState extends State<_ModerationDetail> {
                 ),
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: profileAppBar(context.tr('Korisnici', 'Users')),
-                    body: AdminUsersScreen(
-                      api: widget.api,
-                      initialSearch: r['author']?.toString() ?? '',
-                    ),
+              onTap: () => context.open(
+                Scaffold(
+                  appBar: profileAppBar(context.tr('Korisnici', 'Users')),
+                  body: AdminUsersScreen(
+                    api: widget.api,
+                    initialSearch: r['author']?.toString() ?? '',
                   ),
                 ),
               ),

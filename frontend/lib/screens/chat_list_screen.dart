@@ -144,13 +144,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   for (final chat in chats)
                     LostlyChatCard(
                       chat: chat,
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => ChatScreen(
-                            chat: chat,
-                            apiService: widget.apiService,
-                          ),
-                        ),
+                      onTap: () => context.open(
+                        ChatScreen(chat: chat, apiService: widget.apiService),
                       ),
                     ),
                 ],

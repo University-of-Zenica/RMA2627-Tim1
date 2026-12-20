@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../app/messages.dart';
+
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../app/language.dart';
@@ -89,9 +92,7 @@ class _CommunityJoinScreenState extends State<CommunityJoinScreen> {
   }
 
   Future<void> _scan() async {
-    final code = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const _CommunityQrScanner()),
-    );
+    final code = await context.open<String>(const _CommunityQrScanner());
     if (!mounted || code == null) return;
     _code.text = code;
     await _lookup(code);

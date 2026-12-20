@@ -70,13 +70,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   Future<void> _openCommunity(String communityId) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CommunityDetailScreen(
-          communityId: communityId,
-          api: widget.api,
-          user: widget.user,
-        ),
+    await context.open(
+      CommunityDetailScreen(
+        communityId: communityId,
+        api: widget.api,
+        user: widget.user,
       ),
     );
     if (mounted) _load();
@@ -105,10 +103,8 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   Future<void> _openJoin() async {
-    final communityId = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(
-        builder: (_) => CommunityJoinScreen(api: widget.api),
-      ),
+    final communityId = await context.open<String>(
+      CommunityJoinScreen(api: widget.api),
     );
     if (!mounted || communityId == null) return;
     setState(() => _discover = false);
@@ -116,24 +112,20 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   Future<void> _create() async {
-    final result = await Navigator.of(context).push<CommunityCreationResult>(
-      MaterialPageRoute<CommunityCreationResult>(
-        builder: (_) => CommunityCreateScreen(api: widget.api),
-      ),
+    final result = await context.open<CommunityCreationResult>(
+      CommunityCreateScreen(api: widget.api),
     );
     if (!mounted || result == null) return;
     setState(() => _discover = false);
     await _load();
     if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CommunityDetailScreen(
-          communityId: result.details.community.id,
-          api: widget.api,
-          user: widget.user,
-          initialDetails: result.details,
-          createdInvite: result.invite,
-        ),
+    await context.open(
+      CommunityDetailScreen(
+        communityId: result.details.community.id,
+        api: widget.api,
+        user: widget.user,
+        initialDetails: result.details,
+        createdInvite: result.invite,
       ),
     );
     if (mounted) _load();

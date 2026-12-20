@@ -270,11 +270,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             icon: Icons.key_outlined,
             label: context.tr('Promijeni lozinku', 'Change password'),
             onTap: () async {
-              final changed = await Navigator.of(context).push<bool>(
-                MaterialPageRoute<bool>(
-                  builder: (_) =>
-                      ChangePasswordScreen(apiService: widget.apiService),
-                ),
+              final changed = await context.open<bool>(
+                ChangePasswordScreen(apiService: widget.apiService),
               );
               if (changed == true && context.mounted) {
                 context.showMessage('Lozinka je promijenjena.');

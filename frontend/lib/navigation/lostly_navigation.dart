@@ -106,16 +106,12 @@ class _LostlyNavigationState extends State<LostlyNavigation> {
     if (index == 0) return goHome(context);
     if (index == widget.selectedIndex) return;
     final (user, api) = (widget.user, widget.apiService);
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => switch (index) {
-          1 => widget.map?.call() ?? MapScreen(api: api, user: user),
-          2 => CommunitiesScreen(user: user, api: api),
-          3 => ChatListScreen(user: user, apiService: api),
-          _ => ProfileScreen(user: user, apiService: api),
-        },
-      ),
-    );
+    await context.open(switch (index) {
+      1 => widget.map?.call() ?? MapScreen(api: api, user: user),
+      2 => CommunitiesScreen(user: user, api: api),
+      3 => ChatListScreen(user: user, apiService: api),
+      _ => ProfileScreen(user: user, apiService: api),
+    });
     if (mounted) widget.onReturn?.call();
   }
 

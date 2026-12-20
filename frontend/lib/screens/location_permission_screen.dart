@@ -1,6 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../app/messages.dart';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -24,11 +27,8 @@ class LocationPermissionScreen extends StatefulWidget {
     BuildContext context, {
     required LostlyApiService api,
     LatLng? initialCenter,
-  }) => Navigator.of(context).push<LatLng>(
-    MaterialPageRoute(
-      builder: (_) =>
-          LocationPermissionScreen(api: api, initialCenter: initialCenter),
-    ),
+  }) => context.open<LatLng>(
+    LocationPermissionScreen(api: api, initialCenter: initialCenter),
   );
 
   @override
@@ -68,14 +68,12 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
   }
 
   Future<void> _chooseManually() async {
-    final point = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
-          initialCenter:
-              widget.initialCenter ??
-              widget.api.searchLocation ??
-              const LatLng(AppConfig.searchLatitude, AppConfig.searchLongitude),
-        ),
+    final point = await context.open<LatLng>(
+      LocationPickerScreen(
+        initialCenter:
+            widget.initialCenter ??
+            widget.api.searchLocation ??
+            const LatLng(AppConfig.searchLatitude, AppConfig.searchLongitude),
       ),
     );
     if (!mounted || point == null) return;

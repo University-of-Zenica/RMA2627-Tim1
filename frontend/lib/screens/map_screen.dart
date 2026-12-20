@@ -279,11 +279,8 @@ class _MapScreenState extends State<MapScreen> {
       _visible.firstOrNull;
 
   Future<void> _openDetails(ItemReport report) async {
-    final changed = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ItemDetailsScreen(report: report, api: api),
-      ),
+    final changed = await context.open<bool>(
+      ItemDetailsScreen(report: report, api: api),
     );
     if (mounted && changed == true) await _load(fit: false);
   }
