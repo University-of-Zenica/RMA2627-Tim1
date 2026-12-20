@@ -20,7 +20,10 @@ void main() {
     expect(jwt.verify(token), user.id);
     expect(jwt.verify('${token}invalid'), isNull);
 
-    now = now.add(const Duration(hours: 25));
+    now = now.add(const Duration(days: 29));
+    expect(jwt.verify(token), user.id);
+
+    now = now.add(const Duration(days: 1, seconds: 1));
     expect(jwt.verify(token), isNull);
   });
 

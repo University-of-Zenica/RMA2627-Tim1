@@ -9,6 +9,7 @@ import '../models/lostly_notification.dart';
 import '../models/lostly_settings.dart';
 import '../screens/splash_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/welcome_screen.dart';
 import '../services/lostly_api_service.dart';
 import '../services/push_notifications.dart';
 import '../theme/theme.dart';
@@ -33,6 +34,7 @@ class _LostlyAppState extends State<LostlyApp> {
   void initState() {
     super.initState();
     _api.signedIn.addListener(_loadSettings);
+    _api.sessionExpired.addListener(_returnToWelcome);
     _loadSettings();
     _startPush();
   }
@@ -43,7 +45,9 @@ class _LostlyAppState extends State<LostlyApp> {
     final previous = oldWidget.apiService ?? LostlyApiService.shared;
     if (previous != _api) {
       previous.signedIn.removeListener(_loadSettings);
+      previous.sessionExpired.removeListener(_returnToWelcome);
       _api.signedIn.addListener(_loadSettings);
+      _api.sessionExpired.addListener(_returnToWelcome);
       _loadSettings();
       _startPush();
     }
@@ -53,6 +57,7 @@ class _LostlyAppState extends State<LostlyApp> {
   void dispose() {
     _push?.dispose();
     _api.signedIn.removeListener(_loadSettings);
+    _api.sessionExpired.removeListener(_returnToWelcome);
     super.dispose();
   }
 
@@ -100,6 +105,24 @@ class _LostlyAppState extends State<LostlyApp> {
         ),
       ),
     );
+  }
+
+  /// Sends the user back to the welcome screen once the session has expired.
+  void _returnToWelcome() {
+    _navigator.currentState?.pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
+      (_) => false,
+    );
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: LocalizedText(
+            'Sesija je istekla. Prijavite se ponovo.',
+            'Your session has expired. Please sign in again.',
+          ),
+        ),
+      );
   }
 
   Future<void> _loadSettings() async {

@@ -68,8 +68,9 @@ photos to seeded demo reports. Run `dart run bin/seed_demo_photos.dart` from
 `backend/` to apply just the photos. Reports with an existing photo are skipped.
 
 Set `JWT_SECRET` in the backend environment (at least 32 bytes) before starting
-the API. Authentication returns a 24-hour HS256 bearer token. Profile and
-user-owned report endpoints require that token.
+the API. Authentication returns an HS256 bearer token that is valid for 30
+days. After that the app returns to the welcome screen and the user signs in
+again. Profile and user-owned report endpoints require that token.
 
 Authenticated account endpoints:
 

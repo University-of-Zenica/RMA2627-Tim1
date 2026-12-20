@@ -9,7 +9,7 @@ import 'password_hasher.dart';
 class JwtService {
   JwtService(
     String secret, {
-    this.lifetime = const Duration(hours: 24),
+    this.lifetime = const Duration(days: 30),
     DateTime Function()? clock,
   }) : _secret = utf8.encode(secret),
        _clock = clock ?? DateTime.now {

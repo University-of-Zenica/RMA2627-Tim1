@@ -350,6 +350,11 @@ class LostlyApiService {
   final preferences = ValueNotifier(const LostlySettings());
   final signedIn = ValueNotifier(false);
 
+  /// Changes each time the session ends without the user signing out: the
+  /// token expired or the server stopped accepting it.
+  final sessionExpired = ValueNotifier(0);
+  Timer? _expiryTimer;
+
   LatLng? get searchLocation {
     final manual = _manualLocation;
     if (manual != null &&
@@ -464,6 +469,7 @@ class LostlyApiService {
     final session = jsonDecode(saved) as Map<String, dynamic>;
     await _authStorage.write(jsonEncode({...session, 'token': token}));
     _accessToken = token;
+    _watchExpiry();
   }
 
   Future<LostlySettings> getSettings() async {
@@ -598,8 +604,15 @@ class LostlyApiService {
         throw const FormatException('Invalid saved session.');
       }
       final user = LostlyUser.fromJson(session['user'] as Map<String, dynamic>);
-      _accessToken = session['token'] as String;
+      final token = session['token'] as String;
+      final expiry = _tokenExpiry(token);
+      if (expiry != null && !expiry.isAfter(DateTime.now())) {
+        await _clearSession();
+        return null;
+      }
+      _accessToken = token;
       signedIn.value = true;
+      _watchExpiry();
       return user;
     } on FormatException {
       await _clearSession();
@@ -988,10 +1001,11 @@ class LostlyApiService {
     Uri uri, {
     Map<String, Object?>? body,
   }) async {
+    final token = _accessToken;
     try {
       final headers = <String, String>{
         if (body != null) 'content-type': 'application/json',
-        if (_accessToken != null) 'authorization': 'Bearer $_accessToken',
+        if (token != null) 'authorization': 'Bearer $token',
       };
       final response = await switch (method) {
         'GET' => _client.get(uri, headers: headers),
@@ -1009,7 +1023,13 @@ class LostlyApiService {
         throw const LostlyApiException('Server je vratio neispravan odgovor.');
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        if (response.statusCode == 401) await _clearSession();
+        // Signed-in requests are refused with 401 only when the session
+        // itself is no longer valid. A newer sign-in is kept.
+        if (response.statusCode == 401 &&
+            token != null &&
+            token == _accessToken) {
+          await _expireSession();
+        }
         throw LostlyApiException(
           decoded['message'] as String? ?? 'Zahtjev nije uspio.',
         );
@@ -1041,13 +1061,58 @@ class LostlyApiService {
     await _saveSession(token, user);
     _accessToken = token;
     signedIn.value = true;
+    _watchExpiry();
     return user;
+  }
+
+  /// When the token stops being valid, or null if it carries no expiry.
+  static DateTime? _tokenExpiry(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final expiry = claims is Map<String, dynamic> ? claims['exp'] : null;
+      return expiry is int
+          ? DateTime.fromMillisecondsSinceEpoch(expiry * 1000)
+          : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Ends the session when the token expires, even if no request is made.
+  void _watchExpiry() {
+    _expiryTimer?.cancel();
+    final token = _accessToken;
+    final expiry = token == null ? null : _tokenExpiry(token);
+    if (expiry == null) return;
+    final remaining = expiry.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      unawaited(_expireSession());
+      return;
+    }
+    // Browsers fire timers longer than about 24 days at once, so check again
+    // daily until the last day.
+    _expiryTimer = remaining < const Duration(days: 1)
+        ? Timer(remaining, () => unawaited(_expireSession()))
+        : Timer(const Duration(days: 1), _watchExpiry);
+  }
+
+  Future<void> _expireSession() async {
+    if (_accessToken == null) return;
+    await _clearSession();
+    // Signing out already returns to the welcome screen.
+    if (!_loggingOut) sessionExpired.value++;
   }
 
   Future<void> _saveSession(String token, LostlyUser user) =>
       _authStorage.write(jsonEncode({'token': token, 'user': user.toJson()}));
 
   Future<void> _clearSession() async {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
     _accessToken = null;
     _pushToken = null;
     _pushRegistration = null;
