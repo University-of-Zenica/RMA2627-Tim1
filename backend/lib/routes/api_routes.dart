@@ -133,7 +133,10 @@ class ApiRoutes {
       ..post('/api/reports/<id>/incidents', report.createIncident)
       ..get('/api/incidents', report.incidents)
       ..post('/api/incidents/<id>/reply', report.replyToIncident)
-      ..get('/api/incidents/<id>', report.incidents)
+      ..get(
+        '/api/incidents/<id>',
+        (Request request, String id) => report.incidents(request, id),
+      )
       ..get('/api/conversations', chat.list)
       ..post('/api/conversations', chat.open)
       ..get('/api/conversations/<id>/messages', chat.messages)

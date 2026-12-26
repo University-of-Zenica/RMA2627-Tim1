@@ -12,6 +12,7 @@ import '../navigation/lostly_navigation.dart';
 import '../services/lostly_api_service.dart';
 import '../theme/colors.dart';
 import 'chat_screen.dart';
+import 'matches_screen.dart';
 import '../app/messages.dart';
 
 enum _Filter { all, unread, requests }
@@ -33,6 +34,9 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   var _filter = _Filter.all;
   List<ChatPreview>? _chats;
+  List<MatchDetails>? _requests;
+  String? _requestError;
+  bool _loadingRequests = false;
   String? _error;
   late final Timer _timer;
 
@@ -60,6 +64,34 @@ class _ChatListScreenState extends State<ChatListScreen> {
     } on LostlyApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     }
+    if (mounted && _filter == _Filter.requests) await _loadRequests();
+  }
+
+  Future<void> _loadRequests() async {
+    if (_loadingRequests) return;
+    _loadingRequests = true;
+    try {
+      final data = await widget.apiService.getMatches(requestsOnly: true);
+      if (mounted) {
+        setState(() {
+          _requests = data.matches
+              .where((match) => match.requestStatus == 'PENDING')
+              .toList();
+          _requestError = null;
+        });
+      }
+    } on LostlyApiException catch (error) {
+      if (mounted) setState(() => _requestError = error.message);
+    } finally {
+      _loadingRequests = false;
+    }
+  }
+
+  Future<void> _openRequest(MatchDetails match) async {
+    await context.open(
+      MatchDetailsScreen(api: widget.apiService, matchId: match.id),
+    );
+    if (mounted) await _load();
   }
 
   void _showSoon(String feature) =>
@@ -69,12 +101,17 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     final all = _chats ?? const <ChatPreview>[];
     final unread = all.where((chat) => chat.unread > 0).length;
-    final chats = all.where(
-      (chat) => switch (_filter) {
-        _Filter.all => true,
-        _Filter.unread => chat.unread > 0,
-        _Filter.requests => chat.status == PickupStatus.pending,
-      },
+    final chats = _filter == _Filter.unread
+        ? all.where((chat) => chat.unread > 0)
+        : all;
+    final requestConversations = {
+      for (final match in _requests ?? const <MatchDetails>[])
+        match.conversationId,
+    };
+    final remainingRequests = all.where(
+      (chat) =>
+          chat.status == PickupStatus.pending &&
+          !requestConversations.contains(chat.id),
     );
 
     return Scaffold(
@@ -119,12 +156,54 @@ class _ChatListScreenState extends State<ChatListScreen> {
                               : Colors.white)
                         : context.panelText,
                   ),
-                  onSelected: (_) => setState(() => _filter = filter),
+                  onSelected: (_) {
+                    setState(() => _filter = filter);
+                    if (filter == _Filter.requests) _loadRequests();
+                  },
                 ),
             ],
           ),
           const SizedBox(height: 14),
-          if (_chats == null)
+          if (_filter == _Filter.requests) ...[
+            if (_requests == null && _requestError == null)
+              const Center(child: CircularProgressIndicator()),
+            if (_requestError != null)
+              TextButton(onPressed: _loadRequests, child: Text(_requestError!)),
+            if (_requests?.isEmpty == true && remainingRequests.isEmpty)
+              const Center(
+                child: LocalizedText('Nema zahtjeva.', 'No requests.'),
+              ),
+            for (final chat in remainingRequests)
+              ProfileSurface(
+                child: LostlyChatCard(
+                  chat: chat,
+                  onTap: () => context.open(
+                    ChatScreen(chat: chat, apiService: widget.apiService),
+                  ),
+                ),
+              ),
+            for (final match in _requests ?? const <MatchDetails>[])
+              ProfileSurface(
+                child: ListTile(
+                  leading: Icon(
+                    match.isFinder ? Icons.call_received : Icons.call_made,
+                  ),
+                  title: Text(match.candidate.title),
+                  subtitle: Text(
+                    context.tr(
+                      match.isFinder
+                          ? 'Zahtjev za: ${match.ownedReport.title}'
+                          : 'Poslan zahtjev',
+                      match.isFinder
+                          ? 'Request for: ${match.ownedReport.title}'
+                          : 'Request sent',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openRequest(match),
+                ),
+              ),
+          ] else if (_chats == null)
             Center(
               child: _error == null
                   ? const CircularProgressIndicator()

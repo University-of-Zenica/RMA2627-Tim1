@@ -60,10 +60,13 @@ class MatchRepository {
        ORDER BY p.position, p.created_at, p.photo_id LIMIT 1),
       (SELECT p.photo_url FROM item_photos p WHERE p.report_id = found.report_id
        ORDER BY p.position, p.created_at, p.photo_id LIMIT 1),
-      (SELECT p.status FROM pickup_requests p WHERE p.match_id = m.match_id)
+      pickup.status,
+      found.user_id = \$1,
+      pickup.message
     FROM matches m
     JOIN item_reports lost ON lost.report_id = m.lost_report_id
     JOIN item_reports found ON found.report_id = m.found_report_id
+    LEFT JOIN pickup_requests pickup ON pickup.match_id = m.match_id
     JOIN users lost_user ON lost_user.user_id = lost.user_id
     JOIN users found_user ON found_user.user_id = found.user_id
     JOIN categories lost_category ON lost_category.category_id = lost.category_id
@@ -110,36 +113,49 @@ class MatchRepository {
   Future<Map<String, Object?>> listForUser(
     String userId, {
     String? lostItemId,
+    bool requestsOnly = false,
   }) async {
-    final lostItems = await _database.execute(
-      '''SELECT lost.report_id::text, lost.title,
-          (SELECT COUNT(*)::int
-            FROM matches m
-            JOIN item_reports found ON found.report_id = m.found_report_id
-            LEFT JOIN communities found_community
-              ON found_community.id = found.community_id
-            LEFT JOIN groups found_group ON found_group.group_id = found.group_id
-            WHERE m.lost_report_id = lost.report_id
-              AND found.status = 'OPEN' AND lower(m.status) <> 'dismissed'
-              AND ${groupVisible('found_group', 'found', '\$1')}
-              AND ${communityVisible('found_community', 'found', '\$1')}
-          )
-        FROM item_reports lost
-        LEFT JOIN communities lost_community ON lost_community.id = lost.community_id
-        LEFT JOIN groups lost_group ON lost_group.group_id = lost.group_id
-        WHERE lost.user_id = \$1 AND lost.type = 'LOST' AND lost.status = 'OPEN'
-          AND ${communityVisible('lost_community', 'lost', '\$1')}
-          AND ${groupVisible('lost_group', 'lost', '\$1')}
-        ORDER BY lost.created_at DESC, lost.report_id''',
+    if (requestsOnly) {
+      return {'matches': await _readMatches(userId, requestsOnly: true)};
+    }
+    final reports = await _database.execute(
+      '''SELECT report.report_id::text, report.title, report.type
+        FROM item_reports report
+        LEFT JOIN communities community ON community.id = report.community_id
+        LEFT JOIN groups report_group ON report_group.group_id = report.group_id
+        WHERE report.user_id = \$1 AND report.status = 'OPEN'
+          AND ${communityVisible('community', 'report', '\$1')}
+          AND ${groupVisible('report_group', 'report', '\$1')}
+        ORDER BY report.created_at DESC, report.report_id''',
       parameters: [userId],
     );
-    final matches = await _readMatches(userId, lostItemId: lostItemId);
+    final matches = await _readMatches(userId);
+    final counts = <Object?, int>{};
+    for (final match in matches) {
+      counts.update(
+        match['ownedReportId'],
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    final items = [
+      for (final row in reports)
+        {
+          'id': row[0],
+          'title': row[1],
+          'type': row[2],
+          'matchCount': counts[row[0]] ?? 0,
+        },
+    ];
     return {
-      'lostItems': [
-        for (final row in lostItems)
-          {'id': row[0], 'title': row[1], 'matchCount': row[2]},
-      ],
-      'matches': matches,
+      'lostItems': items.where((item) => item['type'] == 'LOST').toList(),
+      'foundItems': items.where((item) => item['type'] == 'FOUND').toList(),
+      'matches': matches
+          .where(
+            (match) =>
+                lostItemId == null || match['ownedReportId'] == lostItemId,
+          )
+          .toList(),
     };
   }
 
@@ -167,15 +183,16 @@ class MatchRepository {
 
   Future<List<Map<String, Object?>>> _readMatches(
     String userId, {
-    String? lostItemId,
     String? matchId,
+    bool requestsOnly = false,
   }) async {
     final rows = await _database.execute(
       '''$_matchSelect
-        WHERE lost.user_id = \$1 AND lost.status = 'OPEN'
+        WHERE (lost.user_id = \$1 OR found.user_id = \$1)
+          AND lost.status = 'OPEN'
           AND found.status = 'OPEN' AND lower(m.status) <> 'dismissed'
-          AND (\$2::uuid IS NULL OR lost.report_id = \$2)
-          AND (\$3::uuid IS NULL OR m.match_id = \$3)
+          AND (\$2::uuid IS NULL OR m.match_id = \$2)
+          AND (NOT \$3::boolean OR pickup.status = 'PENDING')
           $visibilityFilter
         ORDER BY
           (lost.community_event_id IS NOT NULL
@@ -183,7 +200,7 @@ class MatchRepository {
           (lost.community_id IS NOT NULL
             AND lost.community_id = found.community_id) DESC NULLS LAST,
           m.similarity_score DESC, m.created_at DESC''',
-      parameters: [userId, lostItemId, matchId],
+      parameters: [userId, matchId, requestsOnly],
     );
     final matches = [for (final row in rows) _matchMap(row)];
     await _storage.resolveReportPhotos([
@@ -197,6 +214,9 @@ class MatchRepository {
 
   Map<String, Object?> _matchMap(ResultRow row) {
     final score = (row[1] as num?)?.toDouble();
+    final isFinder = row[40] == true;
+    final owned = isFinder ? 21 : 5;
+    final candidate = isFinder ? 5 : 21;
     return {
       'id': row[0],
       'score': score,
@@ -208,14 +228,16 @@ class MatchRepository {
       'foundItemId': row[21],
       'lostItem': _itemMap(row, 5, 'LOST', row[37]),
       'foundItem': _itemMap(row, 21, 'FOUND', row[38]),
-      'ownedReportId': row[5],
-      'ownedReportTitle': row[6],
-      'candidateId': row[21],
-      'candidateTitle': row[22],
-      'candidateType': 'FOUND',
-      'location': row[24],
-      'reporter': row[36],
+      'ownedReportId': row[owned],
+      'ownedReportTitle': row[owned + 1],
+      'candidateId': row[candidate],
+      'candidateTitle': row[candidate + 1],
+      'candidateType': isFinder ? 'LOST' : 'FOUND',
+      'location': row[candidate + 3],
+      'reporter': row[candidate + 15],
       'requestStatus': row[39],
+      'isFinder': isFinder,
+      'requestMessage': row[41],
     };
   }
 
@@ -271,10 +293,7 @@ class MatchRepository {
         WHERE (lost.user_id = \$1 OR found.user_id = \$1)
           AND lost.status = 'OPEN' AND found.status = 'OPEN'
           AND lower(m.status) <> 'dismissed'
-          AND ${groupVisible('lost_group', 'lost', '\$1')}
-          AND ${groupVisible('found_group', 'found', '\$1')}
-          AND ${communityVisible('lost_community', 'lost', '\$1')}
-          AND ${communityVisible('found_community', 'found', '\$1')}''',
+          $visibilityFilter''',
       parameters: [userId],
     );
     return {'count': rows.first[0], 'group': ''};

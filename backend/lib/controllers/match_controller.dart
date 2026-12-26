@@ -21,7 +21,11 @@ class MatchController {
     }
     return jsonResponse(
       200,
-      await _repository.listForUser(userId, lostItemId: lostItemId),
+      await _repository.listForUser(
+        userId,
+        lostItemId: lostItemId,
+        requestsOnly: request.url.queryParameters['requests_only'] == 'true',
+      ),
     );
   }
 

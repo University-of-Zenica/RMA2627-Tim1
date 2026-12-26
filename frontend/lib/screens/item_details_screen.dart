@@ -94,10 +94,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
   Future<void> _manageReport() async {
     try {
-      final mine = await widget.api.getMyReports();
-      if (!mounted) return;
-      final report = mine.where((r) => r.id == widget.report.id).firstOrNull;
-      if (report == null) return;
+      final report = await widget.api.getMyReport(widget.report.id);
+      if (!mounted || report == null) return;
       await context.open(
         MyReportScreen(report: report, apiService: widget.api),
       );

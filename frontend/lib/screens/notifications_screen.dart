@@ -104,9 +104,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     final reportId = item.reportId;
     if (reportId == null) return;
-    final report = (await api.getMyReports())
-        .where((report) => report.id == reportId)
-        .firstOrNull;
+    final report = await api.getMyReport(reportId);
     if (report == null || !mounted) return;
     final matchId = item.matchId;
     if (matchId != null && !report.isFound && !report.isClosed) {

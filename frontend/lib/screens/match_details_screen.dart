@@ -61,143 +61,220 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     }
   }
 
+  Future<void> _answer(MatchDetails match, bool accept) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final answered = await answerPickupRequest(
+      context,
+      widget.api,
+      reportId: match.foundItem.id,
+      matchId: match.id,
+      accept: accept,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _details = widget.api.getMatchDetails(widget.matchId);
+    });
+    if (answered && accept) await _openChat();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.pageCanvas,
-    appBar: AppBar(
-      leading: const BackButton(),
-      title: const LocalizedText('Moguće poklapanje', 'Possible match'),
-      actions: [
-        PopupMenuButton<String>(
-          onSelected: (action) {
-            if (action == 'dismiss') _dismiss();
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'dismiss',
-              child: const LocalizedText('Nije moje, sakrij', 'Not mine, hide'),
+  Widget build(BuildContext context) => FutureBuilder<MatchDetails>(
+    future: _details,
+    builder: (context, snapshot) => Scaffold(
+      backgroundColor: context.pageCanvas,
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const LocalizedText('Moguće poklapanje', 'Possible match'),
+        actions: [
+          if (snapshot.data?.isFinder == false)
+            PopupMenuButton<String>(
+              enabled: !_busy,
+              onSelected: (_) => _dismiss(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'dismiss',
+                  child: LocalizedText('Nije moje, sakrij', 'Not mine, hide'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ],
+        ],
+      ),
+      body: _body(snapshot),
     ),
-    body: FutureBuilder<MatchDetails>(
-      future: _details,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError || !snapshot.hasData) {
-          return Center(
-            child: TextButton(
-              onPressed: () => setState(() {
-                _details = widget.api.getMatchDetails(widget.matchId);
-              }),
-              child: const LocalizedText(
-                'Detalji nisu učitani. Pokušaj ponovo.',
-                'Could not load match details. Try again.',
-              ),
-            ),
-          );
-        }
-        final match = snapshot.requireData;
-        final request = match.requestStatus;
-        return Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-                children: [
-                  _MatchConnection(match: match),
-                  const SizedBox(height: 12),
-                  _ReasonPanel(match: match),
-                  const SizedBox(height: 12),
-                  if (match.requestStatus case final status?) ...[
-                    _RequestBanner(status: status),
-                    const SizedBox(height: 12),
-                  ],
-                  const _CautionBanner(),
-                ],
-              ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 5),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        // Sized to its label, so it never wraps.
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : _openChat,
-                          icon: const Icon(Icons.chat_bubble_outline),
-                          label: const LocalizedText('Poruka', 'Message'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 50),
-                            foregroundColor: context.panelText,
-                            side: BorderSide(color: context.panelOutline),
+  );
+
+  Widget _body(AsyncSnapshot<MatchDetails> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError || !snapshot.hasData) {
+      return Center(
+        child: TextButton(
+          onPressed: () => setState(() {
+            _details = widget.api.getMatchDetails(widget.matchId);
+          }),
+          child: const LocalizedText(
+            'Detalji nisu učitani. Pokušaj ponovo.',
+            'Could not load match details. Try again.',
+          ),
+        ),
+      );
+    }
+    final match = snapshot.requireData;
+    final request = match.requestStatus;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+            children: [
+              _MatchConnection(match: match),
+              const SizedBox(height: 12),
+              if (match.isFinder &&
+                  match.candidate.description?.isNotEmpty == true) ...[
+                ProfileSurface(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(match.candidate.description!),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (match.requestStatus case final status?) ...[
+                _RequestBanner(status: status, isFinder: match.isFinder),
+                if (match.isFinder && match.requestMessage?.isNotEmpty == true)
+                  ProfileSurface(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const LocalizedText(
+                            'Dokaz vlasništva',
+                            'Proof of ownership',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(match.requestMessage!),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+              ] else if (match.isFinder) ...[
+                const ProfileSurface(
+                  child: ListTile(
+                    leading: Icon(Icons.hourglass_top),
+                    title: LocalizedText('Čeka zahtjev', 'Awaiting request'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _ReasonPanel(match: match),
+              const SizedBox(height: 12),
+              const _CautionBanner(),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (match.isFinder) ...[
+                  if (request == 'PENDING')
+                    PickupAnswerButtons(
+                      onAnswer: _busy
+                          ? null
+                          : (accept) => _answer(match, accept),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _openChat,
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: request == 'ACCEPTED'
+                          ? const LocalizedText(
+                              'Dogovori preuzimanje',
+                              'Arrange pickup',
+                            )
+                          : const LocalizedText('Poruka', 'Message'),
+                    ),
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      // Sized to its label, so it never wraps.
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _openChat,
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: const LocalizedText('Poruka', 'Message'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 50),
+                          foregroundColor: context.panelText,
+                          side: BorderSide(color: context.panelOutline),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _busy
+                              ? null
+                              : switch (request) {
+                                  null => () => _claim(match),
+                                  'ACCEPTED' => _openChat,
+                                  _ => null,
+                                },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: LostlyColors.signal,
+                            foregroundColor: LostlyColors.graphite,
+                            minimumSize: const Size.fromHeight(50),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _busy
-                                ? null
-                                : switch (request) {
-                                    null => () => _claim(match),
-                                    'ACCEPTED' => _openChat,
-                                    _ => null,
-                                  },
-                            style: FilledButton.styleFrom(
-                              backgroundColor: LostlyColors.signal,
-                              foregroundColor: LostlyColors.graphite,
-                              minimumSize: const Size.fromHeight(50),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: _busy
-                                ? const SizedBox.square(
-                                    dimension: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Text(
-                                    pickupActionLabel(context, request),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                          child: _busy
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (request == null)
-                      TextButton(
-                        onPressed: _busy ? null : _dismiss,
-                        child: const LocalizedText(
-                          'Nije moje, sakrij',
-                          'Not mine, hide',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                                )
+                              : Text(
+                                  pickupActionLabel(context, request),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                         ),
                       ),
-                  ],
-                ),
-              ),
+                    ],
+                  ),
+                if (request == null && !match.isFinder)
+                  TextButton(
+                    onPressed: _busy ? null : _dismiss,
+                    child: const LocalizedText(
+                      'Nije moje, sakrij',
+                      'Not mine, hide',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        );
-      },
-    ),
-  );
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _MatchConnection extends StatelessWidget {
@@ -223,7 +300,11 @@ class _MatchConnection extends StatelessWidget {
             left: 0,
             top: 8,
             width: math.min(constraints.maxWidth * .64, 360),
-            child: _ConnectionItem(report: match.lostItem, found: false),
+            child: _ConnectionItem(
+              report: match.lostItem,
+              found: false,
+              owned: !match.isFinder,
+            ),
           ),
           Positioned(
             right: 2,
@@ -234,7 +315,11 @@ class _MatchConnection extends StatelessWidget {
             right: 0,
             bottom: 8,
             width: math.min(constraints.maxWidth * .64, 360),
-            child: _ConnectionItem(report: match.foundItem, found: true),
+            child: _ConnectionItem(
+              report: match.foundItem,
+              found: true,
+              owned: match.isFinder,
+            ),
           ),
         ],
       ),
@@ -243,10 +328,15 @@ class _MatchConnection extends StatelessWidget {
 }
 
 class _ConnectionItem extends StatelessWidget {
-  const _ConnectionItem({required this.report, required this.found});
+  const _ConnectionItem({
+    required this.report,
+    required this.found,
+    required this.owned,
+  });
 
   final MatchReport report;
   final bool found;
+  final bool owned;
 
   @override
   Widget build(BuildContext context) => ProfileSurface(
@@ -264,12 +354,12 @@ class _ConnectionItem extends StatelessWidget {
                 _TypeLabel(found: found),
                 const SizedBox(height: 4),
                 Text(
-                  found
-                      ? report.title
-                      : context.tr(
+                  owned
+                      ? context.tr(
                           'Vaš: ${report.title}',
                           'Yours: ${report.title}',
-                        ),
+                        )
+                      : report.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -483,19 +573,35 @@ class _ReasonRow extends StatelessWidget {
 
 /// Where the owner's pickup request stands and what happens next.
 class _RequestBanner extends StatelessWidget {
-  const _RequestBanner({required this.status});
+  const _RequestBanner({required this.status, required this.isFinder});
 
   final String status;
+  final bool isFinder;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, bosnian, english) = switch (status) {
-      'ACCEPTED' => (
+    final (icon, bosnian, english) = switch ((status, isFinder)) {
+      ('ACCEPTED', true) => (
+        Icons.check_circle_outline,
+        'Zahtjev prihvaćen. Dogovorite preuzimanje u porukama.',
+        'Request accepted. Arrange the pickup in messages.',
+      ),
+      ('REJECTED', true) => (
+        Icons.cancel_outlined,
+        'Zahtjev odbijen.',
+        'Request declined.',
+      ),
+      ('PENDING', true) => (
+        Icons.hourglass_top,
+        'Provjerite dokaz vlasništva i odgovorite na zahtjev.',
+        'Review the proof of ownership and answer the request.',
+      ),
+      ('ACCEPTED', false) => (
         Icons.check_circle_outline,
         'Pronalazač je prihvatio zahtjev. Dogovorite preuzimanje u porukama.',
         'The finder accepted your request. Arrange the pickup in messages.',
       ),
-      'REJECTED' => (
+      ('REJECTED', false) => (
         Icons.cancel_outlined,
         'Pronalazač nije potvrdio vlasništvo. Možete mu poslati poruku.',
         'The finder could not confirm ownership. You can still message them.',

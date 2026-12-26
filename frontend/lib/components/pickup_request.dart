@@ -4,6 +4,95 @@ import '../app/language.dart';
 import '../app/messages.dart';
 import '../services/lostly_api_service.dart';
 
+/// Equal-width actions that stack on very narrow screens or large text.
+class PickupAnswerButtons extends StatelessWidget {
+  const PickupAnswerButtons({super.key, required this.onAnswer});
+
+  final ValueChanged<bool>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+    const size = Size(0, 52);
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
+    const textStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    final decline = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: size,
+        padding: padding,
+        shape: shape,
+        textStyle: textStyle,
+      ),
+      onPressed: onAnswer == null ? null : () => onAnswer!(false),
+      child: const LocalizedText(
+        'Odbij',
+        'Decline',
+        textAlign: TextAlign.center,
+      ),
+    );
+    final accept = FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: size,
+        padding: padding,
+        shape: shape,
+        textStyle: textStyle,
+      ),
+      onPressed: onAnswer == null ? null : () => onAnswer!(true),
+      child: const LocalizedText(
+        'Prihvati',
+        'Accept',
+        textAlign: TextAlign.center,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth < MediaQuery.textScalerOf(context).scale(220)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [accept, const SizedBox(height: 10), decline],
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: decline),
+                  const SizedBox(width: 10),
+                  Expanded(child: accept),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+Future<bool> answerPickupRequest(
+  BuildContext context,
+  LostlyApiService api, {
+  required String reportId,
+  required String matchId,
+  required bool accept,
+}) async {
+  try {
+    await api.answerPickup(reportId, matchId, accept: accept);
+    if (context.mounted) {
+      context.showMessage(
+        accept
+            ? context.tr(
+                'Zahtjev prihvaćen. Dogovorite preuzimanje.',
+                'Request accepted. Arrange the pickup.',
+              )
+            : context.tr('Zahtjev odbijen.', 'Request declined.'),
+      );
+    }
+    return true;
+  } on LostlyApiException catch (error) {
+    if (context.mounted) context.showMessage(error.message);
+    return false;
+  }
+}
+
 /// The owner asks the finder for their item, describing a detail only the
 /// owner would know. Returns whether the request was sent.
 Future<bool> sendPickupRequest(

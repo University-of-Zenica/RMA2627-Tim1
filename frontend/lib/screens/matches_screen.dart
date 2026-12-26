@@ -27,13 +27,11 @@ class MatchesScreen extends StatefulWidget {
 }
 
 class _MatchesScreenState extends State<MatchesScreen> {
-  late Future<MatchList> _matches = widget.api.getMatches(
-    lostItemId: widget.initialLostItemId,
-  );
-  String? _selectedLostItemId;
+  late Future<MatchList> _matches = widget.api.getMatches();
+  late String? _selectedReportId = widget.initialLostItemId;
 
   Future<void> _refresh() async {
-    final next = widget.api.getMatches(lostItemId: _selectedLostItemId);
+    final next = widget.api.getMatches();
     setState(() {
       _matches = next;
     });
@@ -42,14 +40,6 @@ class _MatchesScreenState extends State<MatchesScreen> {
     } on LostlyApiException {
       // FutureBuilder displays the retry action.
     }
-  }
-
-  void _selectItem(String id) {
-    if (_selectedLostItemId == id) return;
-    setState(() {
-      _selectedLostItemId = id;
-      _matches = widget.api.getMatches(lostItemId: id);
-    });
   }
 
   Future<void> _showHelp() => showDialog<void>(
@@ -78,10 +68,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Future<void> _addDetails(MatchLostItem report) async {
     try {
-      final reports = await widget.api.getMyReports();
-      if (!mounted) return;
-      final item = reports.where((item) => item.id == report.id).firstOrNull;
-      if (item == null) return;
+      final item = await widget.api.getMyReport(report.id);
+      if (!mounted || item == null) return;
       await context.open(
         MyReportScreen(report: item, apiService: widget.api, editOnOpen: true),
       );
@@ -93,12 +81,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Future<void> _showFoundReports(MatchLostItem report) async {
     try {
-      final reports = await widget.api.getMyReports();
-      if (!mounted) return;
-      final lostReport = reports
-          .where((item) => item.id == report.id)
-          .firstOrNull;
-      if (lostReport == null) return;
+      final lostReport = await widget.api.getMyReport(report.id);
+      if (!mounted || lostReport == null) return;
       context.open(
         _FoundReportsScreen(api: widget.api, category: lostReport.category),
       );
@@ -145,19 +129,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
           );
         }
         final data = snapshot.requireData;
-        if (data.lostItems.isEmpty) return const _NoLostReports();
+        final reports = data.reports;
+        if (reports.isEmpty) return const _NoReports();
+        final showAll = reports.length > 1 && data.matches.isNotEmpty;
         final selected =
-            data.lostItems
-                .where((item) => item.id == _selectedLostItemId)
-                .firstOrNull ??
-            data.lostItems
-                .where((item) => item.id == widget.initialLostItemId)
-                .firstOrNull ??
-            data.lostItems.first;
-        _selectedLostItemId ??= selected.id;
-        final matches = data.matches
-            .where((match) => match.lostItem.id == selected.id)
-            .toList();
+            reports.where((item) => item.id == _selectedReportId).firstOrNull ??
+            (showAll ? null : reports.first);
+        final matches = selected == null
+            ? data.matches
+            : data.matches
+                  .where((match) => match.ownedReport.id == selected.id)
+                  .toList();
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
@@ -166,24 +148,45 @@ class _MatchesScreenState extends State<MatchesScreen> {
             children: [
               SizedBox(
                 height: 40,
-                child: ListView.separated(
+                child: ListView(
                   scrollDirection: Axis.horizontal,
-                  itemCount: data.lostItems.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final item = data.lostItems[index];
-                    return _LostItemFilter(
-                      item: item,
-                      selected: item.id == selected.id,
-                      onTap: () => _selectItem(item.id),
-                    );
-                  },
+                  children: [
+                    if (showAll) ...[
+                      _ReportFilter(
+                        title: context.tr('Sva', 'All'),
+                        count: data.matches.length,
+                        selected: selected == null,
+                        onTap: () => setState(() => _selectedReportId = null),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    for (final item in reports) ...[
+                      _ReportFilter(
+                        title: item.title,
+                        count: item.matchCount,
+                        color: item.isFound
+                            ? LostlyColors.found
+                            : LostlyColors.lost,
+                        selected: item.id == selected?.id,
+                        onTap: () =>
+                            setState(() => _selectedReportId = item.id),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
               const _InfoBanner(),
               const SizedBox(height: 16),
-              if (matches.isEmpty)
+              if (matches.isEmpty && selected?.isFound == true)
+                const Center(
+                  child: LocalizedText(
+                    'Nema mogućih poklapanja.',
+                    'No possible matches.',
+                  ),
+                )
+              else if (matches.isEmpty && selected != null)
                 _EmptyMatches(
                   report: selected,
                   onAddDetails: () => _addDetails(selected),
@@ -191,6 +194,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 )
               else
                 for (final match in matches) ...[
+                  if (selected == null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        context.tr(
+                          'Vaša prijava: ${match.ownedReport.title}',
+                          'Your report: ${match.ownedReport.title}',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   _MatchCard(match: match, onTap: () => _openDetails(match)),
                   const SizedBox(height: 14),
                 ],
@@ -202,14 +216,18 @@ class _MatchesScreenState extends State<MatchesScreen> {
   );
 }
 
-class _LostItemFilter extends StatelessWidget {
-  const _LostItemFilter({
-    required this.item,
+class _ReportFilter extends StatelessWidget {
+  const _ReportFilter({
+    required this.title,
+    required this.count,
+    this.color,
     required this.selected,
     required this.onTap,
   });
 
-  final MatchLostItem item;
+  final String title;
+  final int count;
+  final Color? color;
   final bool selected;
   final VoidCallback onTap;
 
@@ -225,10 +243,12 @@ class _LostItemFilter extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.circle, size: 9, color: LostlyColors.lost),
-            const SizedBox(width: 6),
+            if (color != null) ...[
+              Icon(Icons.circle, size: 9, color: color),
+              const SizedBox(width: 6),
+            ],
             Text(
-              item.title,
+              title,
               style: TextStyle(
                 color: selected ? Colors.white : context.panelText,
                 fontSize: 12,
@@ -236,7 +256,7 @@ class _LostItemFilter extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            if (item.matchCount > 0)
+            if (count > 0)
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: LostlyColors.signal,
@@ -248,7 +268,7 @@ class _LostItemFilter extends StatelessWidget {
                     vertical: 2,
                   ),
                   child: Text(
-                    '${item.matchCount}',
+                    '$count',
                     style: const TextStyle(
                       color: LostlyColors.graphite,
                       fontSize: 11,
@@ -322,12 +342,12 @@ class _MatchCard extends StatelessWidget {
     final sameEvent = _reason('event')?.matched == true;
     final distance = _reason('location')?.distanceMeters;
     final place =
-        match.foundItem.communityName ??
-        match.foundItem.location ??
+        match.candidate.communityName ??
+        match.candidate.location ??
         context.tr('Lokacija nije navedena', 'Location not provided');
     final communityName =
-        match.foundItem.communityName ??
-        match.foundItem.eventTitle ??
+        match.candidate.communityName ??
+        match.candidate.eventTitle ??
         context.tr('zajednica', 'community');
     final datePriority =
         _reason('date')?.detail ??
@@ -391,16 +411,16 @@ class _MatchCard extends StatelessWidget {
                 children: [
                   const Icon(Icons.circle, size: 10, color: Color(0xFFE6EAED)),
                   const SizedBox(width: 9),
-                  _ItemGlyph(report: match.foundItem),
+                  _ItemGlyph(report: match.candidate),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _TypeLabel(found: true),
+                        _TypeLabel(found: !match.isFinder),
                         const SizedBox(height: 3),
                         Text(
-                          match.foundItem.title,
+                          match.candidate.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -508,8 +528,8 @@ class _MatchCard extends StatelessWidget {
                 ),
               if (sameEvent)
                 _ReasonTag(
-                  label: match.foundItem.eventTitle ?? 'Isti događaj',
-                  english: match.foundItem.eventTitle ?? 'Same event',
+                  label: match.candidate.eventTitle ?? 'Isti događaj',
+                  english: match.candidate.eventTitle ?? 'Same event',
                   icon: Icons.event_available_outlined,
                   color: LostlyColors.signalSoft,
                   foreground: LostlyColors.graphite,
@@ -856,8 +876,8 @@ class _Barcode extends StatelessWidget {
   );
 }
 
-class _NoLostReports extends StatelessWidget {
-  const _NoLostReports();
+class _NoReports extends StatelessWidget {
+  const _NoReports();
 
   @override
   Widget build(BuildContext context) => Center(
@@ -869,16 +889,16 @@ class _NoLostReports extends StatelessWidget {
           const Icon(Icons.search_off_outlined, size: 48),
           const SizedBox(height: 14),
           const LocalizedText(
-            'Nema otvorenih izgubljenih prijava.',
-            'No open lost-item reports.',
+            'Nema otvorenih prijava.',
+            'No open reports.',
             textAlign: TextAlign.center,
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
             context.tr(
-              'Poklapanja će se pojaviti kada prijavite izgubljeni predmet.',
-              'Matches will appear after you report a lost item.',
+              'Poklapanja će se pojaviti kada prijavite predmet.',
+              'Matches will appear after you report an item.',
             ),
             textAlign: TextAlign.center,
             style: TextStyle(color: context.panelMuted),

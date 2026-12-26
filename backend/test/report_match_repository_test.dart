@@ -255,6 +255,67 @@ void main() {
       final communities = CommunityRepository(database, _DemoPhotoSigner());
       final matchRepository = MatchRepository(database);
       final communityMatchId = orderedMatches.first['id'] as String;
+      final finderMatches = await matchRepository.listForUser(foundOwner);
+      final foundItems = finderMatches['foundItems'] as List;
+      expect(
+        foundItems.singleWhere(
+          (item) => item['id'] == publicReport,
+        )['matchCount'],
+        greaterThan(0),
+      );
+      final finderMatch = (finderMatches['matches'] as List).singleWhere(
+        (match) => match['id'] == communityMatchId,
+      );
+      expect(finderMatch['isFinder'], isTrue);
+      expect(finderMatch['ownedReportId'], publicReport);
+      expect(finderMatch['candidateId'], lostId);
+      final filtered = await matchRepository.listForUser(
+        foundOwner,
+        lostItemId: publicReport,
+      );
+      expect(
+        (filtered['matches'] as List).every(
+          (match) => match['ownedReportId'] == publicReport,
+        ),
+        isTrue,
+      );
+      expect(await matchRepository.details(communityMatchId, outsider), isNull);
+      expect(
+        await repository.requestPickup(
+          publicReport,
+          communityMatchId,
+          lostOwner,
+          'Small scratch on the clasp',
+        ),
+        isTrue,
+      );
+      final request = await matchRepository.details(
+        communityMatchId,
+        foundOwner,
+      );
+      expect(request?['requestStatus'], 'PENDING');
+      expect(request?['requestMessage'], 'Small scratch on the clasp');
+      final pending = await matchRepository.listForUser(
+        foundOwner,
+        requestsOnly: true,
+      );
+      expect((pending['matches'] as List).single['id'], communityMatchId);
+      expect(
+        await repository.answerPickup(
+          publicReport,
+          communityMatchId,
+          foundOwner,
+          accept: false,
+        ),
+        isTrue,
+      );
+      expect(
+        (await matchRepository.details(
+          communityMatchId,
+          foundOwner,
+        ))?['requestStatus'],
+        'REJECTED',
+      );
       expect(await communities.details(community, outsider), isNull);
       expect(await communities.join(outsider, communityId: community), isNull);
       expect(await repository.publicationOptions(outsider), isEmpty);

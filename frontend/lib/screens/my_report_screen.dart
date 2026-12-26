@@ -167,26 +167,16 @@ class _MyReportScreenState extends State<MyReportScreen> {
 
   Future<void> _answer(ReportMatch match, bool accept) async {
     Navigator.pop(context);
-    try {
-      await widget.apiService.answerPickup(
-        _report.id,
-        match.id,
-        accept: accept,
-      );
-      if (!mounted) return;
-      _retryMatches();
-      context.showMessage(
-        accept
-            ? context.tr(
-                'Zahtjev prihvaćen. Dogovorite preuzimanje.',
-                'Request accepted. Arrange the pickup.',
-              )
-            : context.tr('Zahtjev odbijen.', 'Request declined.'),
-      );
-      if (accept) await _openChat(match);
-    } on LostlyApiException catch (error) {
-      if (mounted) context.showMessage(error.message);
-    }
+    final answered = await answerPickupRequest(
+      context,
+      widget.apiService,
+      reportId: _report.id,
+      matchId: match.id,
+      accept: accept,
+    );
+    if (!mounted) return;
+    _retryMatches();
+    if (answered && accept) await _openChat(match);
   }
 
   /// The owner reviews a possible match and can ask the finder for it.
@@ -207,6 +197,7 @@ class _MyReportScreenState extends State<MyReportScreen> {
       builder: (_) => _ReportMatchesSheet(
         matches: matches,
         onMessage: _openChat,
+        onView: _report.isFound && open ? _openMatch : null,
         onAnswer: open && _report.isFound ? _answer : null,
         onClaim: open && !_report.isFound ? _openMatch : null,
       ),
@@ -719,12 +710,14 @@ class _ReportMatchesSheet extends StatelessWidget {
   const _ReportMatchesSheet({
     required this.matches,
     required this.onMessage,
+    this.onView,
     this.onAnswer,
     this.onClaim,
   });
 
   final List<ReportMatch> matches;
   final ValueChanged<ReportMatch> onMessage;
+  final ValueChanged<ReportMatch>? onView;
   final void Function(ReportMatch match, bool accept)? onAnswer;
 
   /// Set for the owner of a lost report, to ask for a found item.
@@ -774,6 +767,7 @@ class _ReportMatchesSheet extends StatelessWidget {
                 return _ReportMatchTile(
                   match: match,
                   onMessage: () => onMessage(match),
+                  onView: onView == null ? null : () => onView!(match),
                   onAnswer: answer == null || match.requestStatus != 'PENDING'
                       ? null
                       : (accept) => answer(match, accept),
@@ -794,12 +788,14 @@ class _ReportMatchTile extends StatelessWidget {
   const _ReportMatchTile({
     required this.match,
     required this.onMessage,
+    this.onView,
     this.onAnswer,
     this.onClaim,
   });
 
   final ReportMatch match;
   final VoidCallback onMessage;
+  final VoidCallback? onView;
 
   /// Set when the match has a pending request the viewer can answer.
   final ValueChanged<bool>? onAnswer;
@@ -817,7 +813,7 @@ class _ReportMatchTile extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _matchRow(context),
+        InkWell(onTap: onView, child: _matchRow(context)),
         if (match.requestStatus case final status?) ...[
           const SizedBox(height: 10),
           Text(
@@ -847,23 +843,7 @@ class _ReportMatchTile extends StatelessWidget {
         ],
         if (onAnswer case final answer?) ...[
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => answer(false),
-                  child: const LocalizedText('Odbij', 'Decline'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => answer(true),
-                  child: const LocalizedText('Prihvati', 'Accept'),
-                ),
-              ),
-            ],
-          ),
+          PickupAnswerButtons(onAnswer: answer),
         ],
       ],
     ),

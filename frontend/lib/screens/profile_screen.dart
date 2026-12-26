@@ -7,6 +7,7 @@ import 'incident_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../components/profile_surface.dart';
+import '../components/pickup_request.dart';
 import '../components/report_photo.dart';
 import '../models/item_report.dart';
 import '../models/lostly_user.dart';

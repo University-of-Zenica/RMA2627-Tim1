@@ -44,16 +44,19 @@ class MatchLostItem {
     required this.id,
     required this.title,
     required this.matchCount,
+    this.isFound = false,
   });
 
   final String id;
   final String title;
   final int matchCount;
+  final bool isFound;
 
   factory MatchLostItem.fromJson(Map<String, dynamic> json) => MatchLostItem(
     id: json['id'] as String,
     title: json['title'] as String,
     matchCount: json['matchCount'] as int? ?? 0,
+    isFound: json['type'] == 'FOUND',
   );
 }
 
@@ -157,6 +160,8 @@ class MatchDetails {
     this.similarityPercent,
     this.conversationId,
     this.requestStatus,
+    this.isFinder = false,
+    this.requestMessage,
     this.reasons = const [],
   });
 
@@ -171,6 +176,11 @@ class MatchDetails {
   /// PENDING, ACCEPTED or REJECTED once the owner asked for the item.
   final String? requestStatus;
   final List<MatchReason> reasons;
+  final bool isFinder;
+  final String? requestMessage;
+
+  MatchReport get ownedReport => isFinder ? foundItem : lostItem;
+  MatchReport get candidate => isFinder ? lostItem : foundItem;
 
   factory MatchDetails.fromJson(Map<String, dynamic> json) => MatchDetails(
     id: json['id'] as String,
@@ -185,6 +195,8 @@ class MatchDetails {
     similarityPercent: _matchPercent(json),
     conversationId: json['conversationId'] as String?,
     requestStatus: json['requestStatus'] as String?,
+    isFinder: json['isFinder'] == true,
+    requestMessage: json['requestMessage'] as String?,
     reasons: [
       for (final reason in json['matchReasons'] as List? ?? const [])
         MatchReason.fromJson((reason as Map).cast<String, dynamic>()),
@@ -203,14 +215,24 @@ int? _matchPercent(Map<String, dynamic> json) {
 }
 
 class MatchList {
-  const MatchList({required this.lostItems, required this.matches});
+  const MatchList({
+    required this.lostItems,
+    required this.matches,
+    this.foundItems = const [],
+  });
 
   final List<MatchLostItem> lostItems;
+  final List<MatchLostItem> foundItems;
+  List<MatchLostItem> get reports => [...lostItems, ...foundItems];
   final List<MatchDetails> matches;
 
   factory MatchList.fromJson(Map<String, dynamic> json) => MatchList(
     lostItems: [
       for (final item in json['lostItems'] as List? ?? const [])
+        MatchLostItem.fromJson((item as Map).cast<String, dynamic>()),
+    ],
+    foundItems: [
+      for (final item in json['foundItems'] as List? ?? const [])
         MatchLostItem.fromJson((item as Map).cast<String, dynamic>()),
     ],
     matches: [
@@ -832,8 +854,14 @@ class LostlyApiService {
     );
   }
 
-  Future<MatchList> getMatches({String? lostItemId}) async {
-    final uri = _uri('/matches', {'lost_item_id': ?lostItemId});
+  Future<MatchList> getMatches({
+    String? lostItemId,
+    bool requestsOnly = false,
+  }) async {
+    final uri = _uri('/matches', {
+      'lost_item_id': ?lostItemId,
+      if (requestsOnly) 'requests_only': 'true',
+    });
     return MatchList.fromJson(await _requestUri('GET', uri));
   }
 
@@ -850,6 +878,9 @@ class LostlyApiService {
         .map((report) => ItemReport.fromJson(report as Map<String, dynamic>))
         .toList();
   }
+
+  Future<ItemReport?> getMyReport(String id) async =>
+      (await getMyReports()).where((report) => report.id == id).firstOrNull;
 
   Future<ProfileSummary> getProfileSummary() async {
     final json = await _request('GET', '/users/me/summary');
