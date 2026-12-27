@@ -759,7 +759,7 @@ class _ReportMatchesSheet extends StatelessWidget {
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               itemCount: matches.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 16),
               itemBuilder: (context, index) {
                 final match = matches[index];
                 final answer = onAnswer;
@@ -805,17 +805,17 @@ class _ReportMatchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
       children: [
         InkWell(onTap: onView, child: _matchRow(context)),
         if (match.requestStatus case final status?) ...[
-          const SizedBox(height: 10),
           Text(
             onAnswer == null
                 ? _pickupStatus(context, status)
@@ -832,7 +832,6 @@ class _ReportMatchTile extends StatelessWidget {
             ),
         ],
         if (onClaim case final claim?) ...[
-          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -842,7 +841,6 @@ class _ReportMatchTile extends StatelessWidget {
           ),
         ],
         if (onAnswer case final answer?) ...[
-          const SizedBox(height: 10),
           PickupAnswerButtons(onAnswer: answer),
         ],
       ],

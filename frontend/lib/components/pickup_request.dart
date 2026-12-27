@@ -46,25 +46,44 @@ class PickupAnswerButtons extends StatelessWidget {
         textAlign: TextAlign.center,
       ),
     );
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          constraints.maxWidth < MediaQuery.textScalerOf(context).scale(220)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [accept, const SizedBox(height: 10), decline],
-            )
-          : IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: decline),
-                  const SizedBox(width: 10),
-                  Expanded(child: accept),
-                ],
-              ),
-            ),
-    );
+    return ResponsiveActionPair(primary: accept, secondary: decline);
   }
+}
+
+/// Keeps paired actions separated, equally sized and readable at narrow widths.
+class ResponsiveActionPair extends StatelessWidget {
+  const ResponsiveActionPair({
+    super.key,
+    required this.primary,
+    required this.secondary,
+    this.minRowWidth = 220,
+  });
+
+  final Widget primary;
+  final Widget secondary;
+  final double minRowWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(minRowWidth)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [primary, secondary],
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Expanded(child: secondary),
+                Expanded(child: primary),
+              ],
+            ),
+          ),
+  );
 }
 
 Future<bool> answerPickupRequest(

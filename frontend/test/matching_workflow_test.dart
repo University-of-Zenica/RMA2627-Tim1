@@ -299,4 +299,155 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (size, scale) in [
+    (const Size(320, 1050), 1.45),
+    (const Size(720, 900), 1.0),
+  ]) {
+    testWidgets('match cards have space between them at $size, text $scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final first = _match(null);
+      final second = {
+        ...first,
+        'id': 'match-2',
+        'lostItem': {
+          'id': 'lost-2',
+          'type': 'LOST',
+          'title': 'A long lost item title that needs to wrap on a phone',
+          'eventTitle':
+              'A long community event name that should never overflow',
+        },
+        'matchReasons': [
+          {'criterion': 'event', 'matched': true, 'detail': 'Same event'},
+        ],
+      };
+      final api = LostlyApiService(
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'lostItems': [],
+              'foundItems': [
+                {
+                  'id': 'found-1',
+                  'title': 'Found wallet',
+                  'type': 'FOUND',
+                  'matchCount': 2,
+                },
+              ],
+              'matches': [first, second],
+            }),
+            200,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: LostlyTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: LostlyLanguageScope(language: 'en', child: child!),
+          ),
+          home: MatchesScreen(api: api),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final firstCard = find.byKey(const ValueKey('match-card-match-1'));
+      final secondCard = find.byKey(const ValueKey('match-card-match-2'));
+      await tester.ensureVisible(secondCard);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(secondCard).top - tester.getRect(firstCard).bottom,
+        greaterThanOrEqualTo(15),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (size, scale, wide) in [
+    (const Size(390, 820), 1.0, false),
+    (const Size(720, 900), 1.0, true),
+    (const Size(280, 460), 2.0, false),
+  ]) {
+    testWidgets(
+      'match details separate cards and actions at $size, text $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final api = LostlyApiService(
+          client: MockClient(
+            (request) async =>
+                http.Response(jsonEncode({'match': _match('PENDING')}), 200),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: LostlyTheme.dark,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: LostlyLanguageScope(language: 'en', child: child!),
+            ),
+            home: MatchDetailsScreen(api: api, matchId: 'match-1'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final lost = tester.getRect(
+          find.byKey(const ValueKey('match-lost-card')),
+        );
+        final found = tester.getRect(
+          find.byKey(const ValueKey('match-found-card')),
+        );
+        expect(
+          wide ? found.left - lost.right : found.top - lost.bottom,
+          greaterThanOrEqualTo(12),
+        );
+        final proof = find.byKey(const ValueKey('match-proof-card'));
+        final bannerFinder = find.byKey(const ValueKey('match-request-banner'));
+        await tester.scrollUntilVisible(bannerFinder, 80);
+        await tester.pumpAndSettle();
+        final scrollPosition = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        final bannerBottom =
+            tester.getRect(bannerFinder).bottom + scrollPosition.pixels;
+        await tester.scrollUntilVisible(proof, 80);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(proof).top + scrollPosition.pixels - bannerBottom,
+          greaterThanOrEqualTo(15),
+        );
+        final message = find.ancestor(
+          of: find.text('Message'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is OutlinedButton,
+          ),
+        );
+        if (scale > 1.5) {
+          await tester.scrollUntilVisible(message, 120);
+          await tester.pumpAndSettle();
+        }
+        final accept = tester.getRect(
+          find.widgetWithText(FilledButton, 'Accept'),
+        );
+        final decline = tester.getRect(
+          find.widgetWithText(OutlinedButton, 'Decline'),
+        );
+        final messageRect = tester.getRect(message);
+        expect(
+          messageRect.top -
+              (accept.bottom > decline.bottom ? accept.bottom : decline.bottom),
+          greaterThanOrEqualTo(11),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

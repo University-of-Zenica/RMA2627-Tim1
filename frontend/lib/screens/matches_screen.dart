@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../app/language.dart';
@@ -100,7 +98,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
     backgroundColor: context.pageCanvas,
     appBar: AppBar(
       leading: const BackButton(),
-      title: const LocalizedText('Poklapanja', 'Matches'),
+      title: const LocalizedText(
+        'Poklapanja',
+        'Matches',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       actions: [
         IconButton(
           tooltip: context.tr('Kako rade poklapanja?', 'How matches work'),
@@ -148,24 +151,22 @@ class _MatchesScreenState extends State<MatchesScreen> {
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
               if (reports.isNotEmpty)
-                SizedBox(
-                  height: 40,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 10,
                     children: [
-                      if (showAll) ...[
+                      if (showAll)
                         _ReportFilter(
                           title: context.tr('Sva', 'All'),
                           count: data.matches.length,
                           selected: selected == null,
                           onTap: () => setState(() => _selectedReportId = null),
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      for (final item in reports) ...[
+                      for (final item in reports)
                         _ReportFilter(
                           title: item.title,
                           count: item.matchCount,
@@ -176,12 +177,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
                           onTap: () =>
                               setState(() => _selectedReportId = item.id),
                         ),
-                        const SizedBox(width: 8),
-                      ],
                     ],
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               const _InfoBanner(),
               const SizedBox(height: 16),
               if (matches.isEmpty && selected?.isFound == true)
@@ -199,19 +198,13 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 )
               else
                 for (final match in matches) ...[
-                  if (selected == null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        context.tr(
-                          'Vaša prijava: ${match.ownedReport.title}',
-                          'Your report: ${match.ownedReport.title}',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  _MatchCard(match: match, onTap: () => _openDetails(match)),
-                  const SizedBox(height: 14),
+                  _MatchCard(
+                    key: ValueKey('match-card-${match.id}'),
+                    match: match,
+                    showOwnedReport: selected == null,
+                    onTap: () => _openDetails(match),
+                  ),
+                  const SizedBox(height: 16),
                 ],
             ],
           ),
@@ -237,60 +230,67 @@ class _ReportFilter extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? LostlyColors.graphite : context.panelColor,
-    borderRadius: BorderRadius.circular(12),
-    child: InkWell(
-      onTap: onTap,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 280, minHeight: 48),
+    child: Material(
+      color: selected ? LostlyColors.graphite : context.panelColor,
       borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (color != null) ...[
-              Icon(Icons.circle, size: 9, color: color),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              title,
-              style: TextStyle(
-                color: selected ? Colors.white : context.panelText,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (count > 0)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: LostlyColors.signal,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (color != null) ...[
+                Icon(Icons.circle, size: 9, color: color),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? Colors.white : context.panelText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
-                  child: Text(
-                    '$count',
-                    style: const TextStyle(
-                      color: LostlyColors.graphite,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (count > 0)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: LostlyColors.signal,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        color: LostlyColors.graphite,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
+                )
+              else
+                Text(
+                  '0',
+                  style: TextStyle(
+                    color: selected ? Colors.white70 : context.panelMuted,
+                    fontSize: 11,
+                  ),
                 ),
-              )
-            else
-              Text(
-                '0',
-                style: TextStyle(
-                  color: selected ? Colors.white70 : context.panelMuted,
-                  fontSize: 11,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -332,10 +332,16 @@ class _InfoBanner extends StatelessWidget {
 }
 
 class _MatchCard extends StatelessWidget {
-  const _MatchCard({required this.match, required this.onTap});
+  const _MatchCard({
+    super.key,
+    required this.match,
+    required this.onTap,
+    required this.showOwnedReport,
+  });
 
   final MatchDetails match;
   final VoidCallback onTap;
+  final bool showOwnedReport;
 
   MatchReason? _reason(String key) =>
       match.reasons.where((reason) => reason.criterion == key).firstOrNull;
@@ -358,196 +364,222 @@ class _MatchCard extends StatelessWidget {
         _reason('date')?.detail ??
         context.tr('vremensko poklapanje', 'time overlap');
     final newMatch = {'new', 'pending'}.contains(match.status.toLowerCase());
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return ProfileSurface(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
             children: [
-              _ScoreBlocks(percent: percent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.tr(
-                        percent >= 80 ? 'Vrlo slično' : 'Djelimično slično',
-                        percent >= 80 ? 'Very similar' : 'Partially similar',
-                      ),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      match.isReportMatchSummary
-                          ? match.candidate.reporter ??
-                                context.tr(
-                                  'Poklapanje prijava',
-                                  'Matching reports',
-                                )
-                          : sameEvent
-                          ? context.tr(
-                              'Prioritet: isti događaj',
-                              'Priority: same event',
-                            )
-                          : sameCommunity
-                          ? context.tr(
-                              'Prioritet: ista zajednica',
-                              'Priority: same community',
-                            )
-                          : context.tr(
-                              'Prioritet: $datePriority',
-                              'Priority: $datePriority',
-                            ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: context.panelMuted, fontSize: 11),
-                    ),
-                  ],
+              if (showOwnedReport)
+                Text(
+                  context.tr(
+                    'Vaša prijava: ${match.ownedReport.title}',
+                    'Your report: ${match.ownedReport.title}',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              if (newMatch) const _NewBadge(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ProfileSurface(
-            radius: 15,
-            child: Padding(
-              padding: const EdgeInsets.all(11),
-              child: Row(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.circle, size: 10, color: Color(0xFFE6EAED)),
-                  const SizedBox(width: 9),
-                  _ItemGlyph(report: match.candidate),
-                  const SizedBox(width: 11),
+                  _ScoreBlocks(percent: percent),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
                       children: [
-                        _TypeLabel(found: !match.isFinder),
-                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              context.tr(
+                                percent >= 80
+                                    ? 'Vrlo slično'
+                                    : 'Djelimično slično',
+                                percent >= 80
+                                    ? 'Very similar'
+                                    : 'Partially similar',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (newMatch) const _NewBadge(),
+                          ],
+                        ),
                         Text(
-                          match.candidate.title,
+                          match.isReportMatchSummary
+                              ? match.candidate.reporter ??
+                                    context.tr(
+                                      'Poklapanje prijava',
+                                      'Matching reports',
+                                    )
+                              : sameEvent
+                              ? context.tr(
+                                  'Prioritet: isti događaj',
+                                  'Priority: same event',
+                                )
+                              : sameCommunity
+                              ? context.tr(
+                                  'Prioritet: ista zajednica',
+                                  'Priority: same community',
+                                )
+                              : context.tr(
+                                  'Prioritet: $datePriority',
+                                  'Priority: $datePriority',
+                                ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                          style: TextStyle(
+                            color: context.panelMuted,
+                            fontSize: 11,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8EAEC),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  place.length > 10
-                                      ? place.substring(0, 10).toUpperCase()
-                                      : place.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                distance == null
-                                    ? context.tr(
-                                        'Lokacija prijave',
-                                        'Report location',
-                                      )
-                                    : context.tr(
-                                        '$distance m od vašeg mjesta',
-                                        '$distance m from your location',
-                                      ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: context.panelMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, size: 18),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              if (_reason('category')?.matched == true)
-                const _ReasonTag(
-                  label: 'Kategorija',
-                  english: 'Category',
-                  icon: Icons.check,
-                  color: Color(0xFFD8EEE6),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              if (_reason('color')?.matched == true)
-                const _ReasonTag(
-                  label: 'Boja',
-                  english: 'Color',
-                  icon: Icons.check,
-                  color: Color(0xFFD8EEE6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _ItemGlyph(report: match.candidate),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 6,
+                          children: [
+                            _TypeLabel(found: !match.isFinder),
+                            Text(
+                              match.candidate.title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE8EAEC),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    place.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: LostlyColors.graphite,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  distance == null
+                                      ? context.tr(
+                                          'Lokacija prijave',
+                                          'Report location',
+                                        )
+                                      : context.tr(
+                                          '$distance m od vašeg mjesta',
+                                          '$distance m from your location',
+                                        ),
+                                  style: TextStyle(
+                                    color: context.panelMuted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
                 ),
-              if (_reason('date')?.matched == true)
-                const _ReasonTag(
-                  label: 'Isti dan',
-                  english: 'Same day',
-                  icon: Icons.check,
-                  color: Color(0xFFD8EEE6),
-                ),
-              if ((_reason('description')?.wordCount ?? 0) > 0)
-                _ReasonTag(
-                  label: 'Opis ${_reason('description')!.wordCount} riječi',
-                  english:
-                      'Description ${_reason('description')!.wordCount} words',
-                  icon: Icons.notes_outlined,
-                  color: const Color(0xFFE2E5E8),
-                ),
-              if (sameCommunity)
-                _ReasonTag(
-                  label: 'Ista grupa, $communityName',
-                  english: 'Same group, $communityName',
-                  icon: Icons.groups_outlined,
-                  color: const Color(0xFFDCE7FC),
-                  foreground: const Color(0xFF2457C5),
-                ),
-              if (sameEvent)
-                _ReasonTag(
-                  label: match.candidate.eventTitle ?? 'Isti događaj',
-                  english: match.candidate.eventTitle ?? 'Same event',
-                  icon: Icons.event_available_outlined,
-                  color: LostlyColors.signalSoft,
-                  foreground: LostlyColors.graphite,
+              ),
+              if (match.reasons.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_reason('category')?.matched == true)
+                      const _ReasonTag(
+                        label: 'Kategorija',
+                        english: 'Category',
+                        icon: Icons.check,
+                        color: Color(0xFFD8EEE6),
+                      ),
+                    if (_reason('color')?.matched == true)
+                      const _ReasonTag(
+                        label: 'Boja',
+                        english: 'Color',
+                        icon: Icons.check,
+                        color: Color(0xFFD8EEE6),
+                      ),
+                    if (_reason('date')?.matched == true)
+                      const _ReasonTag(
+                        label: 'Isti dan',
+                        english: 'Same day',
+                        icon: Icons.check,
+                        color: Color(0xFFD8EEE6),
+                      ),
+                    if ((_reason('description')?.wordCount ?? 0) > 0)
+                      _ReasonTag(
+                        label:
+                            'Opis ${_reason('description')!.wordCount} riječi',
+                        english:
+                            'Description ${_reason('description')!.wordCount} words',
+                        icon: Icons.notes_outlined,
+                        color: const Color(0xFFE2E5E8),
+                      ),
+                    if (sameCommunity)
+                      _ReasonTag(
+                        label: 'Ista grupa, $communityName',
+                        english: 'Same group, $communityName',
+                        icon: Icons.groups_outlined,
+                        color: const Color(0xFFDCE7FC),
+                        foreground: const Color(0xFF2457C5),
+                      ),
+                    if (sameEvent)
+                      _ReasonTag(
+                        label: match.candidate.eventTitle ?? 'Isti događaj',
+                        english: match.candidate.eventTitle ?? 'Same event',
+                        icon: Icons.event_available_outlined,
+                        color: LostlyColors.signalSoft,
+                        foreground: LostlyColors.graphite,
+                      ),
+                  ],
                 ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -574,14 +606,17 @@ class _ScoreBlocks extends StatelessWidget {
               color: LostlyColors.graphite,
               borderRadius: BorderRadius.circular(4),
             ),
-            child: Text(
-              digit,
-              style: const TextStyle(
-                color: Colors.white,
-                fontFamily: 'Barlow Condensed',
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                height: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                digit,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                ),
               ),
             ),
           ),
@@ -593,12 +628,15 @@ class _ScoreBlocks extends StatelessWidget {
             color: LostlyColors.graphite,
             borderRadius: BorderRadius.circular(4),
           ),
-          child: const Text(
-            '%',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '%',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
@@ -621,7 +659,11 @@ class _NewBadge extends StatelessWidget {
       child: const LocalizedText(
         'Novo',
         'New',
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          color: LostlyColors.graphite,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
   );
@@ -731,12 +773,14 @@ class _ReasonTag extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: foreground ?? const Color(0xFF087A5C)),
           const SizedBox(width: 4),
-          Text(
-            context.tr(label, english),
-            style: TextStyle(
-              color: foreground ?? const Color(0xFF28594B),
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              context.tr(label, english),
+              style: TextStyle(
+                color: foreground ?? const Color(0xFF28594B),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -796,6 +840,7 @@ class _EmptyMatches extends StatelessWidget {
             label: const LocalizedText('Dodaj još detalja', 'Add more details'),
           ),
         ),
+        const SizedBox(height: 12),
         TextButton(
           onPressed: onSearch,
           child: LocalizedText(
