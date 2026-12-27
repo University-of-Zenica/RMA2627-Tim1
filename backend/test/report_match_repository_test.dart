@@ -295,6 +295,20 @@ void main() {
       );
       expect(request?['requestStatus'], 'PENDING');
       expect(request?['requestMessage'], 'Small scratch on the clasp');
+      // The lost owner can hide a match after sending proof. The finder
+      // must still be able to review and answer that pending request.
+      expect(
+        await matchRepository.dismiss(communityMatchId, lostOwner),
+        isTrue,
+      );
+      expect(
+        (await matchRepository.listForUser(foundOwner))['matches'] as List,
+        isNot(
+          contains(
+            predicate((match) => (match as Map)['id'] == communityMatchId),
+          ),
+        ),
+      );
       final pending = await matchRepository.listForUser(
         foundOwner,
         requestsOnly: true,
@@ -315,6 +329,10 @@ void main() {
           foundOwner,
         ))?['requestStatus'],
         'REJECTED',
+      );
+      await database.execute(
+        "UPDATE matches SET status = 'claimed' WHERE match_id = \$1",
+        parameters: [communityMatchId],
       );
       expect(await communities.details(community, outsider), isNull);
       expect(await communities.join(outsider, communityId: community), isNull);

@@ -189,8 +189,12 @@ class MatchRepository {
     final rows = await _database.execute(
       '''$_matchSelect
         WHERE (lost.user_id = \$1 OR found.user_id = \$1)
-          AND lost.status = 'OPEN'
-          AND found.status = 'OPEN' AND lower(m.status) <> 'dismissed'
+          AND found.status = 'OPEN'
+          AND (
+            (lost.status = 'OPEN' AND lower(m.status) <> 'dismissed')
+            OR ((\$3::boolean OR \$2::uuid IS NOT NULL)
+              AND found.user_id = \$1 AND pickup.status IS NOT NULL)
+          )
           AND (\$2::uuid IS NULL OR m.match_id = \$2)
           AND (NOT \$3::boolean OR pickup.status = 'PENDING')
           $visibilityFilter

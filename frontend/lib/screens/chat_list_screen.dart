@@ -89,7 +89,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   Future<void> _openRequest(MatchDetails match) async {
     await context.open(
-      MatchDetailsScreen(api: widget.apiService, matchId: match.id),
+      MatchDetailsScreen(
+        api: widget.apiService,
+        matchId: match.id,
+        initialMatch: match,
+      ),
     );
     if (mounted) await _load();
   }
@@ -104,15 +108,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final chats = _filter == _Filter.unread
         ? all.where((chat) => chat.unread > 0)
         : all;
-    final requestConversations = {
-      for (final match in _requests ?? const <MatchDetails>[])
-        match.conversationId,
-    };
-    final remainingRequests = all.where(
-      (chat) =>
-          chat.status == PickupStatus.pending &&
-          !requestConversations.contains(chat.id),
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -169,18 +164,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
               const Center(child: CircularProgressIndicator()),
             if (_requestError != null)
               TextButton(onPressed: _loadRequests, child: Text(_requestError!)),
-            if (_requests?.isEmpty == true && remainingRequests.isEmpty)
+            if (_requests?.isEmpty == true)
               const Center(
                 child: LocalizedText('Nema zahtjeva.', 'No requests.'),
-              ),
-            for (final chat in remainingRequests)
-              ProfileSurface(
-                child: LostlyChatCard(
-                  chat: chat,
-                  onTap: () => context.open(
-                    ChatScreen(chat: chat, apiService: widget.apiService),
-                  ),
-                ),
               ),
             for (final match in _requests ?? const <MatchDetails>[])
               ProfileSurface(

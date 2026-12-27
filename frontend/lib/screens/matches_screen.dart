@@ -61,7 +61,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Future<void> _openDetails(MatchDetails match) async {
     await context.open<bool>(
-      MatchDetailsScreen(api: widget.api, matchId: match.id),
+      MatchDetailsScreen(
+        api: widget.api,
+        matchId: match.id,
+        initialMatch: match,
+      ),
     );
     if (mounted) await _refresh();
   }
@@ -130,11 +134,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         }
         final data = snapshot.requireData;
         final reports = data.reports;
-        if (reports.isEmpty) return const _NoReports();
+        if (reports.isEmpty && data.matches.isEmpty) return const _NoReports();
         final showAll = reports.length > 1 && data.matches.isNotEmpty;
         final selected =
             reports.where((item) => item.id == _selectedReportId).firstOrNull ??
-            (showAll ? null : reports.first);
+            (showAll ? null : reports.firstOrNull);
         final matches = selected == null
             ? data.matches
             : data.matches
@@ -146,36 +150,37 @@ class _MatchesScreenState extends State<MatchesScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
-              SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    if (showAll) ...[
-                      _ReportFilter(
-                        title: context.tr('Sva', 'All'),
-                        count: data.matches.length,
-                        selected: selected == null,
-                        onTap: () => setState(() => _selectedReportId = null),
-                      ),
-                      const SizedBox(width: 8),
+              if (reports.isNotEmpty)
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      if (showAll) ...[
+                        _ReportFilter(
+                          title: context.tr('Sva', 'All'),
+                          count: data.matches.length,
+                          selected: selected == null,
+                          onTap: () => setState(() => _selectedReportId = null),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      for (final item in reports) ...[
+                        _ReportFilter(
+                          title: item.title,
+                          count: item.matchCount,
+                          color: item.isFound
+                              ? LostlyColors.found
+                              : LostlyColors.lost,
+                          selected: item.id == selected?.id,
+                          onTap: () =>
+                              setState(() => _selectedReportId = item.id),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                     ],
-                    for (final item in reports) ...[
-                      _ReportFilter(
-                        title: item.title,
-                        count: item.matchCount,
-                        color: item.isFound
-                            ? LostlyColors.found
-                            : LostlyColors.lost,
-                        selected: item.id == selected?.id,
-                        onTap: () =>
-                            setState(() => _selectedReportId = item.id),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 12),
               const _InfoBanner(),
               const SizedBox(height: 16),
@@ -378,7 +383,13 @@ class _MatchCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      sameEvent
+                      match.isReportMatchSummary
+                          ? match.candidate.reporter ??
+                                context.tr(
+                                  'Poklapanje prijava',
+                                  'Matching reports',
+                                )
+                          : sameEvent
                           ? context.tr(
                               'Prioritet: isti događaj',
                               'Priority: same event',

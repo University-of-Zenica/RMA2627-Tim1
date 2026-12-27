@@ -82,7 +82,7 @@ class MatchReport {
     this.photoUrl,
   });
 
-  final String id;
+  final String? id;
   final String type;
   final String title;
   final String? createdAt;
@@ -100,6 +100,9 @@ class MatchReport {
   final String? eventTitle;
   final String? reporter;
   final String? photoUrl;
+
+  factory MatchReport.fromItemReport(ItemReport report) =>
+      MatchReport.fromJson(report.toJson());
 
   factory MatchReport.fromJson(Map<String, dynamic> json) => MatchReport(
     id: json['id'] as String,
@@ -162,6 +165,7 @@ class MatchDetails {
     this.requestStatus,
     this.isFinder = false,
     this.requestMessage,
+    this.isReportMatchSummary = false,
     this.reasons = const [],
   });
 
@@ -178,6 +182,7 @@ class MatchDetails {
   final List<MatchReason> reasons;
   final bool isFinder;
   final String? requestMessage;
+  final bool isReportMatchSummary;
 
   MatchReport get ownedReport => isFinder ? foundItem : lostItem;
   MatchReport get candidate => isFinder ? lostItem : foundItem;
@@ -205,6 +210,33 @@ class MatchDetails {
 
   factory MatchDetails.fromResponse(Map<String, dynamic> json) =>
       MatchDetails.fromJson((json['match'] as Map).cast<String, dynamic>());
+
+  /// The per-report endpoint also works with servers which only return
+  /// lost-owner matches from /matches. It provides the real match ID and
+  /// request status, even when the candidate's full details are unavailable.
+  factory MatchDetails.fromFoundReport(
+    MatchReport foundItem,
+    ReportMatch match,
+  ) => MatchDetails(
+    id: match.id,
+    status: match.status,
+    lostItem: MatchReport(
+      id: null,
+      type: 'LOST',
+      title: match.title,
+      location: match.location,
+      reporter: match.reporter,
+    ),
+    foundItem: foundItem,
+    score: match.score,
+    similarityPercent: match.score == null
+        ? null
+        : (match.score! * 100).round(),
+    requestStatus: match.requestStatus,
+    requestMessage: match.requestMessage,
+    isFinder: true,
+    isReportMatchSummary: true,
+  );
 }
 
 int? _matchPercent(Map<String, dynamic> json) {
@@ -862,11 +894,81 @@ class LostlyApiService {
       'lost_item_id': ?lostItemId,
       if (requestsOnly) 'requests_only': 'true',
     });
-    return MatchList.fromJson(await _requestUri('GET', uri));
+    final json = await _requestUri('GET', uri);
+    final data = MatchList.fromJson(json);
+    // Older servers return lostItems even for requests_only, but omit
+    // foundItems. Their per-report endpoint already supports both owners.
+    if (json.containsKey('lostItems') && json['foundItems'] is! List) {
+      return _includeFoundMatches(
+        data,
+        lostItemId: lostItemId,
+        requestsOnly: requestsOnly,
+      );
+    }
+    return data;
   }
 
-  Future<MatchDetails> getMatchDetails(String id) async =>
-      MatchDetails.fromResponse(await _request('GET', '/matches/$id'));
+  Future<MatchList> _includeFoundMatches(
+    MatchList data, {
+    String? lostItemId,
+    required bool requestsOnly,
+  }) async {
+    final reports = (await getMyReports()).where(
+      (report) => report.isFound && !report.isClosed,
+    );
+    final entries = await Future.wait([
+      for (final report in reports)
+        () async {
+          final owned = MatchReport.fromItemReport(report);
+          final matches = await getReportMatches(report.id);
+          return (
+            report,
+            [
+              for (final match in matches)
+                if (requestsOnly
+                    ? match.requestStatus == 'PENDING'
+                    : match.status.toLowerCase() != 'dismissed')
+                  MatchDetails.fromFoundReport(owned, match),
+            ],
+          );
+        }(),
+    ]);
+    return MatchList(
+      lostItems: data.lostItems,
+      foundItems: [
+        for (final (report, matches) in entries)
+          MatchLostItem(
+            id: report.id,
+            title: report.title,
+            matchCount: matches.length,
+            isFound: true,
+          ),
+      ],
+      matches: [
+        ...data.matches.where(
+          (match) => !requestsOnly || match.requestStatus == 'PENDING',
+        ),
+        for (final (report, matches) in entries)
+          if (lostItemId == null || lostItemId == report.id) ...matches,
+      ],
+    );
+  }
+
+  Future<MatchDetails> getMatchDetails(
+    String id, {
+    MatchDetails? initialMatch,
+  }) async {
+    if (initialMatch?.isReportMatchSummary == true) {
+      final foundItem = initialMatch!.foundItem;
+      final matches = await getReportMatches(foundItem.id!);
+      final match = matches.where((match) => match.id == id).firstOrNull;
+      if (match == null) {
+        throw const LostlyApiException('Poklapanje više nije dostupno.');
+      }
+      return MatchDetails.fromFoundReport(foundItem, match);
+    }
+    return MatchDetails.fromResponse(await _request('GET', '/matches/$id'));
+  }
 
   Future<void> dismissMatch(String id) async {
     await _request('POST', '/matches/$id/dismiss', body: {});

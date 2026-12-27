@@ -5,20 +5,25 @@ class MatchDetailsScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.matchId,
+    this.initialMatch,
   });
 
   final LostlyApiService api;
   final String matchId;
+  final MatchDetails? initialMatch;
 
   @override
   State<MatchDetailsScreen> createState() => _MatchDetailsScreenState();
 }
 
 class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
-  late Future<MatchDetails> _details = widget.api.getMatchDetails(
-    widget.matchId,
-  );
+  late Future<MatchDetails> _details = _loadDetails();
   bool _busy = false;
+
+  Future<MatchDetails> _loadDetails() => widget.api.getMatchDetails(
+    widget.matchId,
+    initialMatch: widget.initialMatch,
+  );
 
   Future<void> _openChat() async {
     if (_busy) return;
@@ -38,12 +43,12 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     final sent = await sendPickupRequest(
       context,
       widget.api,
-      foundReportId: match.foundItem.id,
+      foundReportId: match.foundItem.id!,
       matchId: match.id,
     );
     if (sent && mounted) {
       setState(() {
-        _details = widget.api.getMatchDetails(widget.matchId);
+        _details = _loadDetails();
       });
     }
   }
@@ -67,14 +72,14 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     final answered = await answerPickupRequest(
       context,
       widget.api,
-      reportId: match.foundItem.id,
+      reportId: match.foundItem.id!,
       matchId: match.id,
       accept: accept,
     );
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _details = widget.api.getMatchDetails(widget.matchId);
+      _details = _loadDetails();
     });
     if (answered && accept) await _openChat();
   }
@@ -113,7 +118,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
       return Center(
         child: TextButton(
           onPressed: () => setState(() {
-            _details = widget.api.getMatchDetails(widget.matchId);
+            _details = _loadDetails();
           }),
           child: const LocalizedText(
             'Detalji nisu učitani. Pokušaj ponovo.',
@@ -132,6 +137,22 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             children: [
               _MatchConnection(match: match),
               const SizedBox(height: 12),
+              if (match.isReportMatchSummary &&
+                  (match.candidate.reporter != null ||
+                      match.candidate.location != null))
+                ProfileSurface(
+                  child: ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(
+                      match.candidate.reporter ?? match.candidate.location!,
+                    ),
+                    subtitle:
+                        match.candidate.reporter != null &&
+                            match.candidate.location != null
+                        ? Text(match.candidate.location!)
+                        : null,
+                  ),
+                ),
               if (match.isFinder &&
                   match.candidate.description?.isNotEmpty == true) ...[
                 ProfileSurface(
@@ -172,8 +193,10 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              _ReasonPanel(match: match),
-              const SizedBox(height: 12),
+              if (!match.isReportMatchSummary) ...[
+                _ReasonPanel(match: match),
+                const SizedBox(height: 12),
+              ],
               const _CautionBanner(),
             ],
           ),

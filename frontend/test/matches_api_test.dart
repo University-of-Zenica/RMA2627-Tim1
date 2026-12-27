@@ -37,6 +37,7 @@ void main() {
             'lostItems': [
               {'id': 'lost-1', 'title': 'Novčanik', 'matchCount': 1},
             ],
+            'foundItems': [],
             'matches': [_match()],
           },
           'GET /api/matches/match-1' => {'match': _match()},

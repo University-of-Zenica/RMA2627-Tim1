@@ -18,13 +18,13 @@ import 'support/memory_local_state_storage.dart';
 
 const _user = LostlyUser(id: 'finder', name: 'Finder', email: 'f@example.test');
 
-Map<String, Object?> _match(String status) => {
+Map<String, Object?> _match(String? status) => {
   'id': 'match-1',
   'isFinder': true,
-  'status': 'claimed',
+  'status': status == null ? 'new' : 'claimed',
   'similarityScore': 90,
   'requestStatus': status,
-  'requestMessage': 'Scratch on the clasp',
+  if (status != null) 'requestMessage': 'Scratch on the clasp',
   'lostItem': {
     'id': 'lost-1',
     'title': 'Missing wallet',
@@ -34,6 +34,29 @@ Map<String, Object?> _match(String status) => {
   'foundItem': {'id': 'found-1', 'title': 'Found wallet', 'type': 'FOUND'},
 };
 
+Map<String, Object?> _ownedFoundReport() => {
+  'id': 'found-1',
+  'title': 'Found wallet',
+  'type': 'FOUND',
+  'category': 'Wallets',
+  'reporter': 'Finder',
+  'createdAt': '2026-12-27T10:00:00Z',
+  'status': 'OPEN',
+  'matchCount': 1,
+};
+
+Map<String, Object?> _legacyReportMatch(String? status) => {
+  'id': 'match-1',
+  'title': 'Missing wallet',
+  'reporter': 'Owner',
+  'location': 'Museum',
+  'score': .90,
+  'status': status == null ? 'new' : 'claimed',
+  'requestStatus': status,
+  'requester': 'Owner',
+  if (status != null) 'requestMessage': 'Scratch on the clasp',
+};
+
 Widget _app(Widget home) => MaterialApp(
   theme: LostlyTheme.light,
   builder: (_, child) => LostlyLanguageScope(language: 'en', child: child!),
@@ -41,10 +64,16 @@ Widget _app(Widget home) => MaterialApp(
 );
 
 void main() {
-  for (final hasLostReport in [false, true]) {
+  for (final (hasLostReport, legacy) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
     testWidgets(
-      'home shows the matching lost report to a finder (own lost report: $hasLostReport)',
+      'home shows both report directions (own lost report: $hasLostReport, legacy API: $legacy)',
       (tester) async {
+        final requestStatus = hasLostReport ? 'PENDING' : null;
         final api = LostlyApiService(
           localStateStorage: MemoryLocalStateStorage(),
           client: MockClient((request) async {
@@ -64,14 +93,15 @@ void main() {
                       'matchCount': 1,
                     },
                 ],
-                'foundItems': [
-                  {
-                    'id': 'found-1',
-                    'title': 'Found wallet',
-                    'type': 'FOUND',
-                    'matchCount': 1,
-                  },
-                ],
+                if (!legacy)
+                  'foundItems': [
+                    {
+                      'id': 'found-1',
+                      'title': 'Found wallet',
+                      'type': 'FOUND',
+                      'matchCount': 1,
+                    },
+                  ],
                 'matches': [
                   if (hasLostReport)
                     {
@@ -89,10 +119,16 @@ void main() {
                         'type': 'FOUND',
                       },
                     },
-                  _match('PENDING'),
+                  if (!legacy) _match(requestStatus),
                 ],
               },
-              '/api/matches/match-1' => {'match': _match('PENDING')},
+              '/api/users/me/reports' => {
+                'reports': [_ownedFoundReport()],
+              },
+              '/api/reports/found-1/matches' => {
+                'matches': [_legacyReportMatch(requestStatus)],
+              },
+              '/api/matches/match-1' => {'match': _match(requestStatus)},
               _ => {'count': 0},
             };
             return http.Response(jsonEncode(data), 200);
@@ -116,17 +152,28 @@ void main() {
         await tester.tap(find.text('Missing wallet'));
         await tester.pumpAndSettle();
         expect(find.byType(MatchDetailsScreen), findsOneWidget);
-        expect(find.text('Black leather wallet'), findsOneWidget);
-        expect(find.text('Accept'), findsOneWidget);
+        expect(
+          find.text(legacy ? 'Museum' : 'Black leather wallet'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(hasLostReport ? 'Accept' : 'Awaiting request'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
     );
   }
 
-  for (final accept in [false, true]) {
+  for (final (accept, legacy) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
     testWidgets(
-      'requests without a conversation can be ${accept ? 'accepted' : 'declined'}',
+      'exact request can be ${accept ? 'accepted' : 'declined'} (legacy API with existing chat: $legacy)',
       (tester) async {
         var status = 'PENDING';
         Map<String, dynamic>? answer;
@@ -142,11 +189,30 @@ void main() {
                   'unread': 0,
                 },
               },
-              '/api/conversations' => {'conversations': []},
+              '/api/conversations' => {
+                'conversations': [
+                  if (legacy)
+                    {
+                      'id': 'chat-1',
+                      'name': 'Owner',
+                      'itemTitle': 'Found wallet',
+                      'isFound': true,
+                      'unread': 0,
+                      'pickupStatus': status,
+                    },
+                ],
+              },
               '/api/conversations/chat-1/messages' => {'messages': []},
               '/api/conversations/unread' => {'count': 0},
               '/api/matches' => {
-                'matches': [if (status == 'PENDING') _match(status)],
+                if (legacy) 'lostItems': [],
+                'matches': [if (!legacy && status == 'PENDING') _match(status)],
+              },
+              '/api/users/me/reports' => {
+                'reports': [_ownedFoundReport()],
+              },
+              '/api/reports/found-1/matches' => {
+                'matches': [_legacyReportMatch(status)],
               },
               '/api/matches/match-1' => {'match': _match(status)},
               '/api/reports/found-1/pickup/answer' => () {
@@ -165,8 +231,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Zahtjevi'));
         await tester.pumpAndSettle();
+        expect(find.text('Missing wallet'), findsOneWidget);
+        if (legacy) expect(find.text('Owner'), findsNothing);
         await tester.tap(find.text('Missing wallet'));
         await tester.pumpAndSettle();
+        expect(find.byType(MatchDetailsScreen), findsOneWidget);
         expect(find.text('Scratch on the clasp'), findsOneWidget);
         await tester.tap(find.text(accept ? 'Accept' : 'Decline'));
         await tester.pumpAndSettle();

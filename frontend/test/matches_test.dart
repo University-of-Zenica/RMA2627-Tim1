@@ -87,6 +87,11 @@ void main() {
             ],
             'matches': [_match()],
           },
+          '/api/users/me/reports' => {
+            'reports': [
+              _report(id: 'lost-1', type: 'LOST', title: 'Moji ključevi'),
+            ],
+          },
           '/api/matches/match-1' => {'match': _match()},
           '/api/conversations' => () {
             expect(request.method, 'POST');
